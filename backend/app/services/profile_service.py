@@ -7,6 +7,7 @@ from PIL import Image
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.text_utils import normalize_free_text
 from app.models.profile_models import Profile, ProfileStatus
 from app.schemas.profile_schemas import ProfileCardOut, ProfileOut
 from app.services import search_service, storage_service
@@ -14,6 +15,9 @@ from app.services import search_service, storage_service
 
 class ProfileError(Exception):
     pass
+
+
+_NORMALIZED_TEXT_FIELDS = ("city", "caste", "sub_caste")
 
 
 def compute_age(dob: Optional[date]) -> Optional[int]:
@@ -70,6 +74,9 @@ def get_profile_or_404(db: Session, profile_id) -> Profile:
 
 
 def create_or_update_profile(db: Session, user_id, payload: dict, existing: Optional[Profile]) -> Profile:
+    for field in _NORMALIZED_TEXT_FIELDS:
+        if field in payload:
+            payload[field] = normalize_free_text(payload[field])
     if existing is None:
         profile = Profile(user_id=user_id, photos=[], **payload)
         db.add(profile)

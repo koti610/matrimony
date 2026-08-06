@@ -29,6 +29,7 @@ export const AuthAPI = {
   requestOtp: () => api.post("/auth/otp/request"),
   verifyOtp: (code) => api.post("/auth/otp/verify", { code }).then((r) => r.data),
   forgotPassword: (email) => api.post("/auth/password/forgot", { email }),
+  getCaptcha: () => api.get("/auth/captcha").then((r) => r.data),
   resetPassword: (payload) => api.post("/auth/password/reset", payload).then((r) => r.data),
 };
 
@@ -45,7 +46,11 @@ export const ProfileAPI = {
     }).then((r) => r.data);
   },
   removePhoto: (url) => api.delete("/profiles/me/photos", { params: { url } }).then((r) => r.data),
-  requestVerification: () => api.post("/profiles/me/verification/request").then((r) => r.data),
+  requestVerification: (file) => {
+    const form = new FormData();
+    form.append("document", file);
+    return api.post("/profiles/me/verification/request", form, { headers: { "Content-Type": "multipart/form-data" } }).then((r) => r.data);
+  },
   getViewers: () => api.get("/profiles/me/viewers").then((r) => r.data),
   getBlocked: () => api.get("/profiles/me/blocked").then((r) => r.data),
   block: (profileId) => api.post(`/profiles/${profileId}/block`).then((r) => r.data),
@@ -63,20 +68,22 @@ export const InterestAPI = {
   accept: (id) => api.post(`/interests/${id}/accept`).then((r) => r.data),
   decline: (id) => api.post(`/interests/${id}/decline`).then((r) => r.data),
   withdraw: (id) => api.post(`/interests/${id}/withdraw`).then((r) => r.data),
-  received: (status) => api.get("/interests/received", { params: { status: status || undefined } }).then((r) => r.data),
-  sent: (status) => api.get("/interests/sent", { params: { status: status || undefined } }).then((r) => r.data),
+  received: (status, page = 1, pageSize = 20) =>
+    api.get("/interests/received", { params: { status: status || undefined, page, page_size: pageSize } }).then((r) => r.data),
+  sent: (status, page = 1, pageSize = 20) =>
+    api.get("/interests/sent", { params: { status: status || undefined, page, page_size: pageSize } }).then((r) => r.data),
 };
 
 export const ShortlistAPI = {
   add: (targetProfileId) => api.post("/shortlist", { target_profile_id: targetProfileId }).then((r) => r.data),
   remove: (targetProfileId) => api.delete(`/shortlist/${targetProfileId}`),
-  list: () => api.get("/shortlist").then((r) => r.data),
+  list: (page = 1, pageSize = 20) => api.get("/shortlist", { params: { page, page_size: pageSize } }).then((r) => r.data),
 };
 
 export const MessageAPI = {
   send: (toProfileId, body) => api.post("/messages", { to_profile_id: toProfileId, body }).then((r) => r.data),
-  threads: () => api.get("/messages/threads").then((r) => r.data),
-  thread: (otherProfileId) => api.get(`/messages/thread/${otherProfileId}`).then((r) => r.data),
+  threads: (page = 1, pageSize = 20) => api.get("/messages/threads", { params: { page, page_size: pageSize } }).then((r) => r.data),
+  thread: (otherProfileId, before) => api.get(`/messages/thread/${otherProfileId}`, { params: { before: before || undefined } }).then((r) => r.data),
 };
 
 export const AdminAPI = {
@@ -88,6 +95,7 @@ export const AdminAPI = {
   setPremium: (profileId, isPremium) => api.post(`/admin/profiles/${profileId}/premium`, null, { params: { is_premium: isPremium } }).then((r) => r.data),
   listReports: (status) => api.get("/admin/reports", { params: { status: status || undefined } }).then((r) => r.data),
   resolveReport: (reportId, status) => api.post(`/admin/reports/${reportId}/resolve`, { status }).then((r) => r.data),
+  getAnalytics: () => api.get("/admin/analytics").then((r) => r.data),
 };
 
 export default api;

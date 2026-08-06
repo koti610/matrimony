@@ -36,7 +36,8 @@ def test_interest_accept_then_message_flow(client, unique_email):
 
     resp = client.get(f"/api/messages/thread/{b_profile['id']}", headers={"Authorization": f"Bearer {a_token}"})
     assert resp.status_code == 200
-    assert len(resp.json()) == 1
+    assert len(resp.json()["results"]) == 1
+    assert resp.json()["has_more"] is False
 
 
 def test_stranger_cannot_message_without_accepted_interest(client, unique_email):

@@ -18,6 +18,7 @@ from typing import Optional
 from elasticsearch import Elasticsearch, NotFoundError
 
 from app.core.config import settings
+from app.core.text_utils import normalize_free_text
 
 logger = logging.getLogger("matrimony.search")
 
@@ -98,10 +99,10 @@ def index_profile(profile) -> None:
         "marital_status": profile.marital_status,
         "mother_tongue": profile.mother_tongue,
         "religion": profile.religion,
-        "caste": profile.caste,
+        "caste": normalize_free_text(profile.caste),
         "country": profile.country,
         "state": profile.state,
-        "city": profile.city,
+        "city": normalize_free_text(profile.city),
         "highest_education": profile.highest_education,
         "occupation": profile.occupation,
         "annual_income": profile.annual_income,
@@ -173,11 +174,11 @@ def search_profiles(filters, searcher_gender: str, exclude_profile_id=None, excl
 
     add_terms("marital_status", filters.marital_status)
     add_terms("religion", filters.religion)
-    add_terms("caste", filters.caste)
+    add_terms("caste", [normalize_free_text(c) for c in filters.caste] if filters.caste else None)
     add_terms("mother_tongue", filters.mother_tongue)
 
     if filters.city:
-        filter_clauses.append({"match": {"city": filters.city}})
+        filter_clauses.append({"term": {"city": normalize_free_text(filters.city)}})
     if filters.state:
         filter_clauses.append({"term": {"state": filters.state}})
     if filters.highest_education:

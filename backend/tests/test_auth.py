@@ -1,4 +1,4 @@
-from tests.conftest import register_and_login, admin_token
+from tests.conftest import register_and_login, admin_token, solve_captcha
 
 
 def test_register_and_login(client, unique_email):
@@ -13,12 +13,16 @@ def test_register_and_login(client, unique_email):
 
 def test_register_duplicate_email_rejected(client, unique_email):
     register_and_login(client, unique_email)
-    resp = client.post("/api/auth/register", json={"email": unique_email, "password": "Passw0rd123"})
+    resp = client.post("/api/auth/register", json={
+        "email": unique_email, "password": "Passw0rd123", "accepted_terms": True, **solve_captcha(client),
+    })
     assert resp.status_code == 409
 
 
 def test_register_weak_password_rejected(client, unique_email):
-    resp = client.post("/api/auth/register", json={"email": unique_email, "password": "short"})
+    resp = client.post("/api/auth/register", json={
+        "email": unique_email, "password": "short", "accepted_terms": True, **solve_captcha(client),
+    })
     assert resp.status_code == 422
 
 

@@ -3,6 +3,7 @@ Elasticsearch index (created here if missing) so tests never touch real
 app data - see POSTGRES_DB/PROFILES_INDEX overrides below. These env
 vars must be set before `app.*` is imported anywhere, since
 app.core.database builds its engine from settings at import time."""
+import base64
 import os
 import uuid
 
@@ -83,8 +84,24 @@ def unique_email() -> str:
     return f"test-{uuid.uuid4().hex[:10]}@telugumatrimonydemo.com"
 
 
+# A real, valid 1x1 transparent PNG - Pillow's Image.verify() needs actual
+# decodable image bytes, not just an arbitrary blob.
+TINY_PNG_BYTES = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+)
+
+
+def solve_captcha(client) -> dict:
+    import re
+    challenge = client.get("/api/auth/captcha").json()
+    a, b = (int(n) for n in re.findall(r"\d+", challenge["question"]))
+    return {"captcha_token": challenge["token"], "captcha_answer": str(a + b)}
+
+
 def register_and_login(client, email: str, password: str = "Passw0rd123", phone: str | None = None) -> str:
-    resp = client.post("/api/auth/register", json={"email": email, "password": password, "phone": phone})
+    resp = client.post("/api/auth/register", json={
+        "email": email, "password": password, "phone": phone, "accepted_terms": True, **solve_captcha(client),
+    })
     assert resp.status_code == 201, resp.text
     return resp.json()["access_token"]
 

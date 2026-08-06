@@ -1,8 +1,48 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AdminAPI } from "../api/client.js";
+import SignupsChart from "../components/SignupsChart.jsx";
 
-const SECTIONS = ["Profiles", "Verifications", "Reports"];
+const SECTIONS = ["Analytics", "Profiles", "Verifications", "Reports"];
+
+function StatTile({ label, value }) {
+  return (
+    <div className="panel panel-body-sm" style={{ textAlign: "center" }}>
+      <div style={{ fontFamily: "var(--font-display)", fontSize: "var(--text-xl)", color: "var(--maroon-900)" }}>{value}</div>
+      <div className="field-hint">{label}</div>
+    </div>
+  );
+}
+
+function Analytics() {
+  const [data, setData] = useState(null);
+
+  useEffect(() => { AdminAPI.getAnalytics().then(setData); }, []);
+
+  if (!data) return <div className="empty-state">Loading…</div>;
+
+  return (
+    <>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "var(--space-5)", marginBottom: "var(--space-8)" }}>
+        <StatTile label="Total members" value={data.total_users} />
+        <StatTile label="Total profiles" value={data.total_profiles} />
+        <StatTile label="Approved" value={data.profiles_by_status.approved || 0} />
+        <StatTile label="Pending review" value={data.profiles_by_status.pending || 0} />
+        <StatTile label="Verified" value={data.verified_count} />
+        <StatTile label="Premium" value={data.premium_count} />
+        <StatTile label="Male / Female" value={`${data.gender_breakdown.male || 0} / ${data.gender_breakdown.female || 0}`} />
+        <StatTile label="Interests sent" value={data.total_interests} />
+        <StatTile label="Messages sent" value={data.total_messages} />
+        <StatTile label="Reports pending" value={data.pending_reports} />
+      </div>
+
+      <div className="panel panel-body">
+        <div className="section-label">Signups - last 30 days</div>
+        <SignupsChart data={data.signups_last_30_days} />
+      </div>
+    </>
+  );
+}
 
 function ProfileModeration() {
   const [statusFilter, setStatusFilter] = useState("pending");
@@ -103,10 +143,19 @@ function Verifications() {
       {!loading && rows.length === 0 && <div className="empty-state">No pending verification requests.</div>}
       <div className="stack-sm">
         {rows.map((p) => (
-          <div key={p.id} className="panel panel-body-sm row-sm" style={{ justifyContent: "space-between" }}>
-            <Link to={`/profile/${p.id}`} style={{ fontWeight: 700, color: "var(--maroon-900)", textDecoration: "none" }}>
-              {p.full_name}{p.age ? `, ${p.age}` : ""}
-            </Link>
+          <div key={p.id} className="panel panel-body-sm row-sm" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+            <div className="row-sm">
+              {p.verification_document_url ? (
+                <a href={p.verification_document_url} target="_blank" rel="noreferrer">
+                  <img src={p.verification_document_url} alt="Submitted evidence" style={{ width: 60, height: 60, objectFit: "cover", borderRadius: "var(--radius-sm)", border: "1px solid var(--border)" }} />
+                </a>
+              ) : (
+                <span className="field-hint">No document submitted</span>
+              )}
+              <Link to={`/profile/${p.id}`} style={{ fontWeight: 700, color: "var(--maroon-900)", textDecoration: "none" }}>
+                {p.full_name}{p.age ? `, ${p.age}` : ""}
+              </Link>
+            </div>
             <div className="row-sm">
               <button className="btn btn-sm btn-primary" onClick={() => decide(p.id, true)}>Approve</button>
               <button className="btn btn-sm btn-danger" onClick={() => decide(p.id, false)}>Reject</button>
@@ -176,7 +225,7 @@ function Reports() {
 }
 
 export default function AdminPage() {
-  const [section, setSection] = useState("Profiles");
+  const [section, setSection] = useState("Analytics");
 
   return (
     <div className="page-content">
@@ -186,6 +235,7 @@ export default function AdminPage() {
           <button key={s} className={`btn btn-sm ${section === s ? "btn-primary" : ""}`} onClick={() => setSection(s)}>{s}</button>
         ))}
       </div>
+      {section === "Analytics" && <Analytics />}
       {section === "Profiles" && <ProfileModeration />}
       {section === "Verifications" && <Verifications />}
       {section === "Reports" && <Reports />}

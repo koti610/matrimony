@@ -1,0 +1,70 @@
+{
+  "brand": {
+    "name": "Telugu Matrimony",
+    "tagline": "Find your soulmate"
+  },
+  "nav": {
+    "search": "Search",
+    "interests": "Interests",
+    "shortlist": "Shortlist",
+    "messages": "Messages",
+    "myProfile": "My Profile",
+    "admin": "Admin",
+    "signOut": "Sign out"
+  },
+  "home": {
+    "headline": "Find your perfect life partner",
+    "subheadline": "Search by community, profession & city — free to join.",
+    "createProfile": "Create your free profile",
+    "signIn": "Sign in",
+    "badgeVerified": "Verified profiles",
+    "badgeFree": "Free to join",
+    "badgePrivacy": "Privacy protected",
+    "badgeTrusted": "Trusted",
+    "badgeTrustedSub": "By Telugu families",
+    "howItWorks": "How it works",
+    "step1Title": "Create your free profile",
+    "step1Body": "Tell us about yourself, your family, and what you're looking for.",
+    "step2Title": "Search & shortlist",
+    "step2Body": "Browse verified, approved profiles filtered by community, city, and more.",
+    "step3Title": "Connect & message",
+    "step3Body": "Send interest, and once it's accepted, message each other directly."
+  },
+  "auth": {
+    "welcomeBack": "Welcome back",
+    "email": "Email",
+    "password": "Password",
+    "forgotPassword": "Forgot password?",
+    "signIn": "Sign in",
+    "signingIn": "Signing in…",
+    "newHere": "New here?",
+    "createFreeProfile": "Create a free profile",
+    "createAccount": "Create account",
+    "creatingAccount": "Creating account…",
+    "alreadyHaveAccount": "Already have an account?",
+    "phoneOptional": "Phone (optional)",
+    "acceptTerms": "I agree to the Terms of Service and Privacy Policy.",
+    "resetPassword": "Reset your password",
+    "backToSignIn": "Back to sign in"
+  },
+  "footer": {
+    "terms": "Terms of Service",
+    "privacy": "Privacy Policy",
+    "rights": "All rights reserved."
+  },
+  "pages": {
+    "findYourMatch": "Find your match",
+    "interests": "Interests",
+    "myShortlist": "My Shortlist",
+    "messages": "Messages",
+    "myProfile": "My Profile",
+    "admin": "Admin"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "loading": "Loading…",
+    "previous": "Previous",
+    "next": "Next"
+  }
+}

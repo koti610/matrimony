@@ -1,4 +1,4 @@
-from tests.conftest import register_and_login, create_profile, approve_profile, admin_token
+from tests.conftest import register_and_login, create_profile, approve_profile, admin_token, TINY_PNG_BYTES
 
 
 def test_verification_request_and_admin_approval(client, unique_email):
@@ -6,9 +6,13 @@ def test_verification_request_and_admin_approval(client, unique_email):
     profile = create_profile(client, token, "Verify Me", "male")
     approve_profile(client, profile["id"])
 
-    resp = client.post("/api/profiles/me/verification/request", headers={"Authorization": f"Bearer {token}"})
-    assert resp.status_code == 200
+    resp = client.post(
+        "/api/profiles/me/verification/request", headers={"Authorization": f"Bearer {token}"},
+        files={"document": ("id.png", TINY_PNG_BYTES, "image/png")},
+    )
+    assert resp.status_code == 200, resp.text
     assert resp.json()["verification_status"] == "pending"
+    assert resp.json()["verification_document_url"]
 
     admin = admin_token(client)
     resp = client.get("/api/admin/verifications", headers={"Authorization": f"Bearer {admin}"})

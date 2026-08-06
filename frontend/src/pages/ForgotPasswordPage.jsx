@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { AuthAPI, errorMessage } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
 export default function ForgotPasswordPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
   const [step, setStep] = useState("request"); // request | reset
@@ -52,12 +54,12 @@ export default function ForgotPasswordPage() {
     }}>
       <form onSubmit={step === "request" ? requestCode : resetPassword} className="panel panel-body" style={{ width: 400 }}>
         <div style={{ textAlign: "center", marginBottom: "var(--space-8)" }}>
-          <div className="eyebrow">Telugu Matrimony</div>
-          <h1 style={{ fontSize: "var(--text-xl)", marginTop: "var(--space-2)" }}>Reset your password</h1>
+          <div className="eyebrow">{t("brand.name")}</div>
+          <h1 style={{ fontSize: "var(--text-xl)", marginTop: "var(--space-2)" }}>{t("auth.resetPassword")}</h1>
         </div>
 
         <div className="field-group">
-          <label className="field-label">Email</label>
+          <label className="field-label">{t("auth.email")}</label>
           <input
             className="field-input" type="email" autoFocus value={email} disabled={step === "reset"}
             onChange={(e) => setEmail(e.target.value)}
@@ -89,7 +91,7 @@ export default function ForgotPasswordPage() {
         </button>
 
         <div style={{ textAlign: "center", marginTop: "var(--space-6)", fontSize: "var(--text-sm)", color: "var(--ink-500)" }}>
-          <Link to="/login">Back to sign in</Link>
+          <Link to="/login">{t("auth.backToSignIn")}</Link>
         </div>
       </form>
     </div>

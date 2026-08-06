@@ -104,6 +104,9 @@ class Profile(Base):
     # for an admin to manually confirm) ---
     verification_status = Column(String(20), nullable=False, default="none")  # none | pending | verified | rejected
     is_verified = Column(Boolean, nullable=False, default=False)
+    # Member-submitted ID/selfie evidence for the verification request above -
+    # only ever exposed to the profile owner and admins (see routes_profiles).
+    verification_document_url = Column(String(500), nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

@@ -87,6 +87,12 @@ button { font-family: var(--font-body); cursor: pointer; }
   padding: 1px 6px; min-width: 16px; text-align: center;
 }
 
+.nav-hamburger {
+  display: none; flex-direction: column; justify-content: center; gap: 4px;
+  width: 36px; height: 36px; background: none; border: none; cursor: pointer;
+}
+.nav-hamburger span { display: block; height: 2px; background: var(--maroon-900); border-radius: 2px; }
+
 .page-content { flex: 1; max-width: 1180px; width: 100%; margin: 0 auto; padding: var(--space-9); }
 .page-content.narrow { max-width: 720px; }
 
@@ -195,8 +201,17 @@ button { font-family: var(--font-body); cursor: pointer; }
 
 @media (max-width: 720px) {
   .topnav { padding: 0 var(--space-5); }
-  .nav-links { gap: 2px; }
   .page-content { padding: var(--space-6); }
+
+  .nav-hamburger { display: flex; }
+  .nav-links {
+    display: none; position: fixed; top: 68px; left: 0; right: 0; z-index: 20;
+    background: var(--panel); border-bottom: 1px solid var(--border); box-shadow: var(--shadow-md);
+    flex-direction: column; align-items: stretch; gap: 0; padding: var(--space-4);
+  }
+  .nav-links.open { display: flex; }
+  .nav-links .nav-link { padding: var(--space-4) var(--space-5); }
+  .nav-links .btn { margin: var(--space-3) var(--space-5) 0 !important; }
 }
 
 /* ---------------- Auth (login/register) split layout ---------------- */

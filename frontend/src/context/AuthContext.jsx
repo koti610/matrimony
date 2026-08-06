@@ -20,8 +20,8 @@ export function AuthProvider({ children }) {
     return data.user;
   }
 
-  async function register(email, password, phone) {
-    const data = await AuthAPI.register({ email, password, phone: phone || undefined });
+  async function register(payload) {
+    const data = await AuthAPI.register(payload);
     localStorage.setItem("matrimony_token", data.access_token);
     setUser(data.user);
     return data.user;

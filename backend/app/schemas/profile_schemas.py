@@ -4,6 +4,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from app.core.choices import (
+    DOSHAM_OPTIONS, EMPLOYED_IN, FAMILY_STATUSES, FAMILY_TYPES, INDIAN_STATES,
+    MARITAL_STATUSES, MOTHER_TONGUES, PHYSICAL_STATUSES, PROFILE_CREATED_BY, RELIGIONS,
+)
 from app.models.profile_models import Gender, ProfileStatus
 
 
@@ -79,11 +83,35 @@ class ProfileBase(BaseModel):
         return v
 
 
+def _choice_validator(field_name: str, choices: list):
+    @field_validator(field_name)
+    @classmethod
+    def _validate(cls, v):
+        if v and v not in choices:
+            raise ValueError(f"'{v}' is not a recognized value for {field_name}.")
+        return v
+    return _validate
+
+
 class ProfileCreate(ProfileBase):
-    pass
+    """The write path (create + update, see ProfileUpdate below) - unlike
+    ProfileOut, this enforces the fixed vocabularies in app/core/choices.py
+    so new saves can't drift into inconsistent casing/spelling. ProfileOut
+    stays permissive so profiles saved before a field had a fixed
+    vocabulary still read back fine."""
+    _v_religion = _choice_validator("religion", RELIGIONS)
+    _v_marital_status = _choice_validator("marital_status", MARITAL_STATUSES)
+    _v_physical_status = _choice_validator("physical_status", PHYSICAL_STATUSES)
+    _v_family_type = _choice_validator("family_type", FAMILY_TYPES)
+    _v_family_status = _choice_validator("family_status", FAMILY_STATUSES)
+    _v_employed_in = _choice_validator("employed_in", EMPLOYED_IN)
+    _v_dosham = _choice_validator("dosham", DOSHAM_OPTIONS)
+    _v_profile_created_by = _choice_validator("profile_created_by", PROFILE_CREATED_BY)
+    _v_mother_tongue = _choice_validator("mother_tongue", MOTHER_TONGUES)
+    _v_state = _choice_validator("state", INDIAN_STATES)
 
 
-class ProfileUpdate(ProfileBase):
+class ProfileUpdate(ProfileCreate):
     pass
 
 
@@ -97,6 +125,7 @@ class ProfileOut(ProfileBase):
     verification_status: str = "none"
     is_verified: bool = False
     is_premium: bool = False
+    verification_document_url: Optional[str] = None
     created_at: datetime
     age: Optional[int] = None  # computed - see profile_service.to_out
 

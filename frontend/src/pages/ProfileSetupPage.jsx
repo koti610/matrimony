@@ -1,7 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { ProfileAPI, errorMessage } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import {
+  RELIGIONS, MARITAL_STATUSES, PHYSICAL_STATUSES, FAMILY_TYPES, FAMILY_STATUSES,
+  EMPLOYED_IN, DOSHAM_OPTIONS, PROFILE_CREATED_BY, MOTHER_TONGUES, INDIAN_STATES,
+} from "../constants/profileOptions.js";
+
+const asOptions = (values) => values.map((v) => ({ value: v, label: v }));
 
 const STEPS = ["Personal", "Family", "Education & Career", "Horoscope", "Partner Preferences", "Photos"];
 
@@ -74,6 +81,7 @@ function MultiTagField({ label, values, onChange, placeholder }) {
 }
 
 export default function ProfileSetupPage() {
+  const { t } = useTranslation();
   const { refreshUser } = useAuth();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
@@ -86,6 +94,7 @@ export default function ProfileSetupPage() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [viewers, setViewers] = useState(null);
   const [verifying, setVerifying] = useState(false);
+  const [verifyPickerOpen, setVerifyPickerOpen] = useState(false);
 
   useEffect(() => {
     ProfileAPI.getMine().then((p) => {
@@ -99,15 +108,20 @@ export default function ProfileSetupPage() {
     }).catch(() => {});
   }, []);
 
-  async function requestVerification() {
+  async function requestVerification(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
     setVerifying(true);
+    setError("");
     try {
-      const updated = await ProfileAPI.requestVerification();
-      setForm((f) => ({ ...f, verification_status: updated.verification_status, is_verified: updated.is_verified }));
+      const updated = await ProfileAPI.requestVerification(file);
+      setForm((f) => ({ ...f, verification_status: updated.verification_status, is_verified: updated.is_verified, verification_document_url: updated.verification_document_url }));
+      setVerifyPickerOpen(false);
     } catch (err) {
       setError(errorMessage(err, "Could not request verification."));
     } finally {
       setVerifying(false);
+      e.target.value = "";
     }
   }
 
@@ -165,7 +179,7 @@ export default function ProfileSetupPage() {
 
   return (
     <div className="page-content narrow">
-      <h1 style={{ fontSize: "var(--text-xl)", marginBottom: "var(--space-3)" }}>My Profile</h1>
+      <h1 style={{ fontSize: "var(--text-xl)", marginBottom: "var(--space-3)" }}>{t("pages.myProfile")}</h1>
       {existingStatus && (
         <div className="row-sm" style={{ marginBottom: "var(--space-4)", flexWrap: "wrap" }}>
           {existingStatus === "pending" && <span className="pill pill-gold">Pending admin approval</span>}
@@ -174,11 +188,19 @@ export default function ProfileSetupPage() {
 
           {form.verification_status === "verified" && <span className="pill pill-success">✓ Verified</span>}
           {form.verification_status === "pending" && <span className="pill pill-gold">Verification pending</span>}
-          {(form.verification_status === "none" || form.verification_status === "rejected") && profileId && (
-            <button className="btn btn-sm" disabled={verifying} onClick={requestVerification}>
+          {(form.verification_status === "none" || form.verification_status === "rejected") && profileId && !verifyPickerOpen && (
+            <button className="btn btn-sm" onClick={() => setVerifyPickerOpen(true)}>
               {form.verification_status === "rejected" ? "Re-request verification" : "Get Verified"}
             </button>
           )}
+        </div>
+      )}
+      {verifyPickerOpen && (
+        <div className="panel panel-body-sm" style={{ marginBottom: "var(--space-6)" }}>
+          <div className="field-hint" style={{ marginBottom: "var(--space-3)" }}>
+            Upload a photo of a government ID or a clear selfie for an admin to manually verify your identity.
+          </div>
+          <input type="file" accept="image/*" onChange={requestVerification} disabled={verifying} />
         </div>
       )}
 
@@ -219,23 +241,15 @@ export default function ProfileSetupPage() {
               <TextField label="Date of birth" type="date" value={form.date_of_birth} onChange={set("date_of_birth")} />
               <TextField label="Height (cm)" type="number" value={form.height_cm} onChange={set("height_cm")} />
               <TextField label="Weight (kg)" type="number" value={form.weight_kg} onChange={set("weight_kg")} />
-              <SelectField label="Marital status" value={form.marital_status} onChange={set("marital_status")} options={[
-                { value: "never_married", label: "Never married" }, { value: "divorced", label: "Divorced" },
-                { value: "widowed", label: "Widowed" }, { value: "awaiting_divorce", label: "Awaiting divorce" },
-              ]} />
-              <TextField label="Mother tongue" value={form.mother_tongue} onChange={set("mother_tongue")} />
-              <TextField label="Religion" value={form.religion} onChange={set("religion")} />
-              <TextField label="Caste" value={form.caste} onChange={set("caste")} />
+              <SelectField label="Marital status" value={form.marital_status} onChange={set("marital_status")} options={MARITAL_STATUSES} />
+              <SelectField label="Mother tongue" value={form.mother_tongue} onChange={set("mother_tongue")} options={asOptions(MOTHER_TONGUES)} />
+              <SelectField label="Religion" value={form.religion} onChange={set("religion")} options={asOptions(RELIGIONS)} />
+              <TextField label="Caste" value={form.caste} onChange={set("caste")} hint="e.g. Reddy, Kamma, Brahmin" />
               <TextField label="Sub-caste" value={form.sub_caste} onChange={set("sub_caste")} />
-              <SelectField label="Physical status" value={form.physical_status} onChange={set("physical_status")} options={[
-                { value: "normal", label: "Normal" }, { value: "physically_challenged", label: "Physically challenged" },
-              ]} />
-              <SelectField label="Profile created by" value={form.profile_created_by} onChange={set("profile_created_by")} options={[
-                { value: "self", label: "Self" }, { value: "parent", label: "Parent" }, { value: "sibling", label: "Sibling" },
-                { value: "relative", label: "Relative" }, { value: "friend", label: "Friend" },
-              ]} />
+              <SelectField label="Physical status" value={form.physical_status} onChange={set("physical_status")} options={PHYSICAL_STATUSES} />
+              <SelectField label="Profile created by" value={form.profile_created_by} onChange={set("profile_created_by")} options={PROFILE_CREATED_BY} />
               <TextField label="Country" value={form.country} onChange={set("country")} />
-              <TextField label="State" value={form.state} onChange={set("state")} />
+              <SelectField label="State" value={form.state} onChange={set("state")} options={[{ value: "", label: "Select a state" }, ...asOptions(INDIAN_STATES)]} />
               <TextField label="City" value={form.city} onChange={set("city")} />
             </div>
             <div className="field-group">
@@ -252,13 +266,8 @@ export default function ProfileSetupPage() {
             <TextField label="Mother's name" value={form.mother_name} onChange={set("mother_name")} />
             <TextField label="Mother's occupation" value={form.mother_occupation} onChange={set("mother_occupation")} />
             <TextField label="Number of siblings" type="number" value={form.siblings_count} onChange={set("siblings_count")} />
-            <SelectField label="Family type" value={form.family_type} onChange={set("family_type")} options={[
-              { value: "nuclear", label: "Nuclear" }, { value: "joint", label: "Joint" },
-            ]} />
-            <SelectField label="Family status" value={form.family_status} onChange={set("family_status")} options={[
-              { value: "middle_class", label: "Middle class" }, { value: "upper_middle_class", label: "Upper middle class" },
-              { value: "rich", label: "Rich" }, { value: "affluent", label: "Affluent" },
-            ]} />
+            <SelectField label="Family type" value={form.family_type} onChange={set("family_type")} options={FAMILY_TYPES} />
+            <SelectField label="Family status" value={form.family_status} onChange={set("family_status")} options={FAMILY_STATUSES} />
             <TextField label="Native place" value={form.native_place} onChange={set("native_place")} />
           </div>
         )}
@@ -269,10 +278,7 @@ export default function ProfileSetupPage() {
             <TextField label="Education detail" value={form.education_detail} onChange={set("education_detail")} hint="College / university" />
             <TextField label="Occupation" value={form.occupation} onChange={set("occupation")} />
             <TextField label="Occupation detail" value={form.occupation_detail} onChange={set("occupation_detail")} hint="Company / role" />
-            <SelectField label="Employed in" value={form.employed_in} onChange={set("employed_in")} options={[
-              { value: "government", label: "Government" }, { value: "private", label: "Private" },
-              { value: "business", label: "Business" }, { value: "not_employed", label: "Not employed" },
-            ]} />
+            <SelectField label="Employed in" value={form.employed_in} onChange={set("employed_in")} options={EMPLOYED_IN} />
             <TextField label="Annual income (INR)" type="number" value={form.annual_income} onChange={set("annual_income")} />
           </div>
         )}
@@ -284,10 +290,7 @@ export default function ProfileSetupPage() {
             <TextField label="Star / Nakshatra" value={form.star_nakshatra} onChange={set("star_nakshatra")} />
             <TextField label="Raasi / Moon sign" value={form.raasi_moon_sign} onChange={set("raasi_moon_sign")} />
             <TextField label="Gothram" value={form.gothram} onChange={set("gothram")} />
-            <SelectField label="Dosham" value={form.dosham} onChange={set("dosham")} options={[
-              { value: "none", label: "None" }, { value: "manglik", label: "Manglik" },
-              { value: "other", label: "Other" }, { value: "not_sure", label: "Not sure" },
-            ]} />
+            <SelectField label="Dosham" value={form.dosham} onChange={set("dosham")} options={DOSHAM_OPTIONS} />
           </div>
         )}
 

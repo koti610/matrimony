@@ -9,10 +9,16 @@ from app.models.profile_models import Profile, ProfileStatus
 from app.models.safety_models import ReportStatus
 from app.schemas.profile_schemas import ProfileOut, AdminModerateIn
 from app.schemas.safety_schemas import ReportOut, ReportResolveIn
-from app.services import profile_service, search_service, safety_service
+from app.schemas.analytics_schemas import AnalyticsOut
+from app.services import profile_service, search_service, safety_service, analytics_service
 from app.services.safety_service import SafetyError
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
+
+
+@router.get("/analytics", response_model=AnalyticsOut)
+def get_analytics(db: Session = Depends(get_db)):
+    return analytics_service.get_dashboard(db)
 
 
 @router.get("/profiles", response_model=List[ProfileOut])

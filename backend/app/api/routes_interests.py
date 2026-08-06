@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
@@ -7,7 +7,9 @@ from app.core.deps import get_current_user
 from app.models.user_models import User
 from app.models.profile_models import Profile
 from app.models.interest_models import InterestStatus
-from app.schemas.interest_schemas import InterestCreateIn, InterestOut, ShortlistCreateIn, ShortlistOut
+from app.schemas.interest_schemas import (
+    InterestCreateIn, InterestOut, InterestListOut, ShortlistCreateIn, ShortlistOut, ShortlistListOut,
+)
 from app.services import interest_service, profile_service, notification_service
 from app.services.interest_service import InterestError
 
@@ -72,18 +74,24 @@ def withdraw_interest(interest_id: str, user: User = Depends(get_current_user), 
     return _interest_out(db, interest, profile_id)
 
 
-@router.get("/received", response_model=List[InterestOut])
-def received(status: Optional[InterestStatus] = Query(None), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+@router.get("/received", response_model=InterestListOut)
+def received(
+    status: Optional[InterestStatus] = Query(None), page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=50),
+    user: User = Depends(get_current_user), db: Session = Depends(get_db),
+):
     profile_id = _require_profile(user)
-    rows = interest_service.list_received(db, profile_id, status)
-    return [_interest_out(db, r, profile_id) for r in rows]
+    total, rows = interest_service.list_received(db, profile_id, status, page, page_size)
+    return InterestListOut(total=total, page=page, page_size=page_size, results=[_interest_out(db, r, profile_id) for r in rows])
 
 
-@router.get("/sent", response_model=List[InterestOut])
-def sent(status: Optional[InterestStatus] = Query(None), user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+@router.get("/sent", response_model=InterestListOut)
+def sent(
+    status: Optional[InterestStatus] = Query(None), page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=50),
+    user: User = Depends(get_current_user), db: Session = Depends(get_db),
+):
     profile_id = _require_profile(user)
-    rows = interest_service.list_sent(db, profile_id, status)
-    return [_interest_out(db, r, profile_id) for r in rows]
+    total, rows = interest_service.list_sent(db, profile_id, status, page, page_size)
+    return InterestListOut(total=total, page=page, page_size=page_size, results=[_interest_out(db, r, profile_id) for r in rows])
 
 
 shortlist_router = APIRouter(prefix="/api/shortlist", tags=["shortlist"])
@@ -106,13 +114,16 @@ def remove_shortlist(target_profile_id: str, user: User = Depends(get_current_us
     interest_service.remove_shortlist(db, profile_id, target_profile_id)
 
 
-@shortlist_router.get("", response_model=List[ShortlistOut])
-def list_shortlist(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+@shortlist_router.get("", response_model=ShortlistListOut)
+def list_shortlist(
+    page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=50),
+    user: User = Depends(get_current_user), db: Session = Depends(get_db),
+):
     profile_id = _require_profile(user)
-    rows = interest_service.list_shortlist(db, profile_id)
+    total, rows = interest_service.list_shortlist(db, profile_id, page, page_size)
     out = []
     for r in rows:
         target = db.get(Profile, r.target_profile_id)
         if target:
             out.append(ShortlistOut(id=r.id, created_at=r.created_at, profile=profile_service.to_card(target)))
-    return out
+    return ShortlistListOut(total=total, page=page, page_size=page_size, results=out)

@@ -7,12 +7,22 @@ class RegisterIn(BaseModel):
     email: EmailStr
     phone: Optional[str] = None
     password: str
+    accepted_terms: bool
+    captcha_token: str
+    captcha_answer: str
 
     @field_validator("password")
     @classmethod
     def password_strength(cls, v: str) -> str:
         if len(v) < 8:
             raise ValueError("Password must be at least 8 characters.")
+        return v
+
+    @field_validator("accepted_terms")
+    @classmethod
+    def must_accept_terms(cls, v: bool) -> bool:
+        if not v:
+            raise ValueError("You must accept the Terms of Service and Privacy Policy.")
         return v
 
 

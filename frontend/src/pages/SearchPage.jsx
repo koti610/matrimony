@@ -1,6 +1,31 @@
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { SearchAPI, errorMessage } from "../api/client.js";
 import ProfileCard from "../components/ProfileCard.jsx";
+import { RELIGIONS, MARITAL_STATUSES, MOTHER_TONGUES, INDIAN_STATES } from "../constants/profileOptions.js";
+
+function CheckboxGroup({ label, options, values, onChange }) {
+  function toggle(value) {
+    onChange(values.includes(value) ? values.filter((v) => v !== value) : [...values, value]);
+  }
+  return (
+    <div className="field-group">
+      <label className="field-label">{label}</label>
+      <div className="row-sm" style={{ flexWrap: "wrap" }}>
+        {options.map((o) => {
+          const value = typeof o === "string" ? o : o.value;
+          const optLabel = typeof o === "string" ? o : o.label;
+          return (
+            <label key={value} className="checkbox-row" style={{ fontSize: "var(--text-xs)" }}>
+              <input type="checkbox" checked={values.includes(value)} onChange={() => toggle(value)} />
+              {optLabel}
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 const emptyFilters = {
   q: "", age_min: "", age_max: "", height_min_cm: "", height_max_cm: "",
@@ -24,6 +49,7 @@ function toApiFilters(f) {
 }
 
 export default function SearchPage() {
+  const { t } = useTranslation();
   const [filters, setFilters] = useState(emptyFilters);
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -41,9 +67,6 @@ export default function SearchPage() {
   useEffect(() => { runSearch(filters); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function set(field) { return (value) => setFilters((f) => ({ ...f, [field]: value })); }
-  function setList(field) {
-    return (value) => setFilters((f) => ({ ...f, [field]: value ? value.split(",").map((s) => s.trim()).filter(Boolean) : [] }));
-  }
 
   function applyFilters(e) {
     e?.preventDefault();
@@ -62,7 +85,7 @@ export default function SearchPage() {
 
   return (
     <div className="page-content">
-      <h1 style={{ fontSize: "var(--text-xl)", marginBottom: "var(--space-2)" }}>Find your match</h1>
+      <h1 style={{ fontSize: "var(--text-xl)", marginBottom: "var(--space-2)" }}>{t("pages.findYourMatch")}</h1>
       <p style={{ color: "var(--ink-500)", marginBottom: "var(--space-7)" }}>Search is opposite-gender, approved profiles only - just like a real matrimony site.</p>
 
       <form onSubmit={applyFilters} className="panel panel-body" style={{ marginBottom: "var(--space-8)" }}>
@@ -93,29 +116,30 @@ export default function SearchPage() {
           </div>
           <div className="field-group">
             <label className="field-label">State</label>
-            <input className="field-input" value={filters.state} onChange={(e) => set("state")(e.target.value)} />
-          </div>
-          <div className="field-group">
-            <label className="field-label">Religion (comma separated)</label>
-            <input className="field-input" value={filters.religion.join(", ")} onChange={(e) => setList("religion")(e.target.value)} />
+            <select className="field-select" value={filters.state} onChange={(e) => set("state")(e.target.value)}>
+              <option value="">Any state</option>
+              {INDIAN_STATES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
           </div>
           <div className="field-group">
             <label className="field-label">Caste (comma separated)</label>
-            <input className="field-input" value={filters.caste.join(", ")} onChange={(e) => setList("caste")(e.target.value)} />
-          </div>
-          <div className="field-group">
-            <label className="field-label">Mother tongue (comma separated)</label>
-            <input className="field-input" value={filters.mother_tongue.join(", ")} onChange={(e) => setList("mother_tongue")(e.target.value)} />
-          </div>
-          <div className="field-group">
-            <label className="field-label">Marital status (comma separated)</label>
-            <input className="field-input" value={filters.marital_status.join(", ")} onChange={(e) => setList("marital_status")(e.target.value)} />
+            <input
+              className="field-input" value={filters.caste.join(", ")}
+              onChange={(e) => set("caste")(e.target.value ? e.target.value.split(",").map((s) => s.trim()).filter(Boolean) : [])}
+            />
           </div>
           <div className="field-group">
             <label className="field-label">Education</label>
             <input className="field-input" value={filters.highest_education} onChange={(e) => set("highest_education")(e.target.value)} />
           </div>
         </div>
+
+        <div className="row-sm" style={{ flexWrap: "wrap", alignItems: "flex-start", gap: "var(--space-7)", marginBottom: "var(--space-6)" }}>
+          <CheckboxGroup label="Religion" options={RELIGIONS} values={filters.religion} onChange={set("religion")} />
+          <CheckboxGroup label="Mother tongue" options={MOTHER_TONGUES} values={filters.mother_tongue} onChange={set("mother_tongue")} />
+          <CheckboxGroup label="Marital status" options={MARITAL_STATUSES} values={filters.marital_status} onChange={set("marital_status")} />
+        </div>
+
         <div className="row-sm">
           <button className="btn btn-primary" type="submit">Search</button>
           <button className="btn" type="button" onClick={() => { setFilters(emptyFilters); runSearch(emptyFilters); }}>Reset</button>

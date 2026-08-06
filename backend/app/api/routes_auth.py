@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
@@ -11,7 +13,7 @@ from app.models.user_models import User
 from app.schemas.auth_schemas import (
     RegisterIn, LoginIn, TokenOut, UserOut, OTPVerifyIn, ForgotPasswordIn, ResetPasswordIn,
 )
-from app.services import otp_service
+from app.services import otp_service, captcha_service
 from app.services.otp_service import OTPError
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -24,15 +26,25 @@ def _user_out(user: User) -> UserOut:
     )
 
 
+@router.get("/captcha")
+def get_captcha():
+    return captcha_service.generate_challenge()
+
+
 @router.post("/register", response_model=TokenOut, status_code=201)
 @limiter.limit(settings.RATE_LIMIT_REGISTER)
 def register(request: Request, payload: RegisterIn, db: Session = Depends(get_db)):
+    if not captcha_service.verify(payload.captcha_token, payload.captcha_answer):
+        raise HTTPException(422, "Incorrect answer to the verification question - please try again.")
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(409, "An account with this email already exists.")
     if payload.phone and db.query(User).filter(User.phone == payload.phone).first():
         raise HTTPException(409, "An account with this phone number already exists.")
 
-    user = User(email=payload.email, phone=payload.phone, password_hash=hash_password(payload.password))
+    user = User(
+        email=payload.email, phone=payload.phone, password_hash=hash_password(payload.password),
+        terms_accepted_at=datetime.utcnow(),
+    )
     db.add(user)
     db.commit()
     db.refresh(user)

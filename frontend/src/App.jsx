@@ -1,10 +1,16 @@
-import React from "react";
+import React, { useState } from "react";
 import { Routes, Route, Navigate, NavLink } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
+import LanguageToggle from "./components/LanguageToggle.jsx";
+import HomePage from "./pages/HomePage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx";
+import TermsPage from "./pages/TermsPage.jsx";
+import PrivacyPage from "./pages/PrivacyPage.jsx";
 import EmailVerificationBanner from "./components/EmailVerificationBanner.jsx";
+import Footer from "./components/Footer.jsx";
 import ProfileSetupPage from "./pages/ProfileSetupPage.jsx";
 import SearchPage from "./pages/SearchPage.jsx";
 import ProfileDetailPage from "./pages/ProfileDetailPage.jsx";
@@ -23,24 +29,30 @@ function BrandGlyph() {
 
 function NavBar() {
   const { user, logout } = useAuth();
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   if (!user) return null;
   return (
     <div className="topnav">
-      <NavLink to="/search" className="brand">
+      <NavLink to="/search" className="brand" onClick={() => setOpen(false)}>
         <BrandGlyph />
         <div>
-          <div className="brand-name">Telugu Matrimony</div>
-          <div className="brand-tagline">Find your soulmate</div>
+          <div className="brand-name">{t("brand.name")}</div>
+          <div className="brand-tagline">{t("brand.tagline")}</div>
         </div>
       </NavLink>
-      <div className="nav-links">
-        <NavLink to="/search" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>Search</NavLink>
-        <NavLink to="/interests" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>Interests</NavLink>
-        <NavLink to="/shortlist" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>Shortlist</NavLink>
-        <NavLink to="/messages" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>Messages</NavLink>
-        <NavLink to="/profile/setup" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>My Profile</NavLink>
-        {user.is_admin && <NavLink to="/admin" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>Admin</NavLink>}
-        <button className="btn btn-sm" onClick={logout} style={{ marginLeft: "var(--space-4)" }}>Sign out</button>
+      <button className="nav-hamburger" aria-label="Toggle menu" onClick={() => setOpen((v) => !v)}>
+        <span /><span /><span />
+      </button>
+      <div className={`nav-links ${open ? "open" : ""}`} onClick={() => setOpen(false)}>
+        <NavLink to="/search" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.search")}</NavLink>
+        <NavLink to="/interests" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.interests")}</NavLink>
+        <NavLink to="/shortlist" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.shortlist")}</NavLink>
+        <NavLink to="/messages" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.messages")}</NavLink>
+        <NavLink to="/profile/setup" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.myProfile")}</NavLink>
+        {user.is_admin && <NavLink to="/admin" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.admin")}</NavLink>}
+        <LanguageToggle style={{ marginLeft: "var(--space-4)" }} />
+        <button className="btn btn-sm" onClick={logout} style={{ marginLeft: "var(--space-3)" }}>{t("nav.signOut")}</button>
       </div>
     </div>
   );
@@ -68,9 +80,12 @@ function AppInner() {
       <NavBar />
       <EmailVerificationBanner />
       <Routes>
+        <Route path="/" element={user ? <Navigate to="/search" replace /> : <HomePage />} />
         <Route path="/login" element={user ? <Navigate to="/search" replace /> : <LoginPage />} />
         <Route path="/register" element={user ? <Navigate to="/search" replace /> : <RegisterPage />} />
         <Route path="/forgot-password" element={user ? <Navigate to="/search" replace /> : <ForgotPasswordPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/profile/setup" element={<Guard><ProfileSetupPage /></Guard>} />
         <Route path="/profile/:id" element={<Guard><ProfileDetailPage /></Guard>} />
         <Route path="/search" element={<Guard><SearchPage /></Guard>} />
@@ -78,8 +93,9 @@ function AppInner() {
         <Route path="/shortlist" element={<Guard><ShortlistPage /></Guard>} />
         <Route path="/messages" element={<Guard><MessagesPage /></Guard>} />
         <Route path="/admin" element={<Guard><AdminGuard><AdminPage /></AdminGuard></Guard>} />
-        <Route path="*" element={<Navigate to={user ? "/search" : "/login"} replace />} />
+        <Route path="*" element={<Navigate to={user ? "/search" : "/"} replace />} />
       </Routes>
+      <Footer />
     </div>
   );
 }

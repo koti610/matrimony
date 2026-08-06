@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import List
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
@@ -29,3 +30,17 @@ class ShortlistOut(BaseModel):
     id: UUID
     created_at: datetime
     profile: ProfileCardOut
+
+
+class InterestListOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    results: List[InterestOut]
+
+
+class ShortlistListOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    results: List[ShortlistOut]

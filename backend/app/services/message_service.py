@@ -26,15 +26,26 @@ def send_message(db: Session, from_profile_id, to_profile_id, body: str) -> Mess
     return msg
 
 
-def get_thread(db: Session, profile_id, other_profile_id, mark_read: bool = True):
-    msgs = db.query(Message).filter(
+def get_thread(db: Session, profile_id, other_profile_id, before=None, limit: int = 50, mark_read: bool = True):
+    """Cursor-paginated: returns up to `limit` messages older than `before`
+    (or the most recent `limit` if `before` is None), oldest-first for
+    display. Only marks the thread read on the initial load (before=None)
+    - re-marking on every "load earlier" click would be redundant writes."""
+    q = db.query(Message).filter(
         or_(
             and_(Message.from_profile_id == profile_id, Message.to_profile_id == other_profile_id),
             and_(Message.from_profile_id == other_profile_id, Message.to_profile_id == profile_id),
         )
-    ).order_by(Message.created_at.asc()).all()
-    if mark_read:
-        unread = [m for m in msgs if m.to_profile_id == profile_id and not m.is_read]
+    )
+    if before is not None:
+        q = q.filter(Message.created_at < before)
+    msgs = q.order_by(Message.created_at.desc()).limit(limit).all()
+    msgs.reverse()
+
+    if mark_read and before is None:
+        unread = db.query(Message).filter(
+            Message.from_profile_id == other_profile_id, Message.to_profile_id == profile_id, Message.is_read.is_(False),
+        ).all()
         for m in unread:
             m.is_read = True
         if unread:
@@ -42,7 +53,7 @@ def get_thread(db: Session, profile_id, other_profile_id, mark_read: bool = True
     return msgs
 
 
-def list_threads(db: Session, profile_id):
+def list_threads(db: Session, profile_id, page: int = 1, page_size: int = 20):
     """One row per person messaged with, most recent first - the inbox."""
     partner_ids = set()
     for m in db.query(Message).filter(or_(Message.from_profile_id == profile_id, Message.to_profile_id == profile_id)).all():
@@ -67,4 +78,6 @@ def list_threads(db: Session, profile_id):
             "last_message": last.body, "last_message_at": last.created_at, "unread_count": unread_count or 0,
         })
     threads.sort(key=lambda t: t["last_message_at"], reverse=True)
-    return threads
+    total = len(threads)
+    start = (page - 1) * page_size
+    return total, threads[start:start + page_size]

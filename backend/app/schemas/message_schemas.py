@@ -1,6 +1,7 @@
 from datetime import datetime
+from typing import List
 from uuid import UUID
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.schemas.profile_schemas import ProfileCardOut
 
@@ -11,6 +12,7 @@ class MessageCreateIn(BaseModel):
 
 
 class MessageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: UUID
     from_profile_id: UUID
     to_profile_id: UUID
@@ -25,3 +27,15 @@ class ThreadOut(BaseModel):
     last_message: str
     last_message_at: datetime
     unread_count: int
+
+
+class ThreadListOut(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    results: List[ThreadOut]
+
+
+class MessageListOut(BaseModel):
+    has_more: bool
+    results: List[MessageOut]

@@ -82,18 +82,24 @@ def withdraw_interest(db: Session, profile_id, interest_id) -> Interest:
     return interest
 
 
-def list_received(db: Session, profile_id, status=None):
+def _paginate(q, page: int, page_size: int):
+    total = q.count()
+    rows = q.order_by(Interest.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    return total, rows
+
+
+def list_received(db: Session, profile_id, status=None, page: int = 1, page_size: int = 20):
     q = db.query(Interest).filter(Interest.to_profile_id == profile_id)
     if status:
         q = q.filter(Interest.status == status)
-    return q.order_by(Interest.created_at.desc()).all()
+    return _paginate(q, page, page_size)
 
 
-def list_sent(db: Session, profile_id, status=None):
+def list_sent(db: Session, profile_id, status=None, page: int = 1, page_size: int = 20):
     q = db.query(Interest).filter(Interest.from_profile_id == profile_id)
     if status:
         q = q.filter(Interest.status == status)
-    return q.order_by(Interest.created_at.desc()).all()
+    return _paginate(q, page, page_size)
 
 
 def are_connected(db: Session, profile_a, profile_b) -> bool:
@@ -130,5 +136,8 @@ def remove_shortlist(db: Session, owner_profile_id, target_profile_id) -> None:
     db.commit()
 
 
-def list_shortlist(db: Session, owner_profile_id):
-    return db.query(Shortlist).filter(Shortlist.owner_profile_id == owner_profile_id).order_by(Shortlist.created_at.desc()).all()
+def list_shortlist(db: Session, owner_profile_id, page: int = 1, page_size: int = 20):
+    q = db.query(Shortlist).filter(Shortlist.owner_profile_id == owner_profile_id)
+    total = q.count()
+    rows = q.order_by(Shortlist.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    return total, rows

@@ -64,10 +64,18 @@ def delete_photo(url: str, user: User = Depends(get_current_user), db: Session =
 
 
 @router.post("/me/verification/request", response_model=ProfileOut)
-def request_verification(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+async def request_verification(
+    document: UploadFile = File(...), user: User = Depends(get_current_user), db: Session = Depends(get_db),
+):
     profile = _require_profile(user)
     if profile.verification_status == "verified":
         raise HTTPException(400, "Profile is already verified.")
+    content = await document.read()
+    try:
+        url = profile_service.save_photo(profile, document, content)
+    except ProfileError as exc:
+        raise HTTPException(422, str(exc))
+    profile.verification_document_url = url
     profile.verification_status = "pending"
     db.commit()
     db.refresh(profile)
@@ -122,6 +130,8 @@ def view_profile(profile_id: str, user: User = Depends(get_current_user), db: Se
         connected = viewer_profile_id and interest_service.are_connected(db, viewer_profile_id, profile.id)
         if not connected:
             out.photos = []
+    if not is_owner and not user.is_admin:
+        out.verification_document_url = None
     return out
 
 
