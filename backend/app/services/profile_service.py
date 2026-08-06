@@ -1,0 +1,142 @@
+import os
+import uuid
+from datetime import date
+from typing import Optional
+
+from fastapi import UploadFile
+from PIL import Image
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.models.profile_models import Profile, ProfileStatus
+from app.schemas.profile_schemas import ProfileCardOut, ProfileOut
+from app.services import search_service
+
+
+class ProfileError(Exception):
+    pass
+
+
+def compute_age(dob: Optional[date]) -> Optional[int]:
+    if dob is None:
+        return None
+    today = date.today()
+    years = today.year - dob.year
+    if (today.month, today.day) < (dob.month, dob.day):
+        years -= 1
+    return years
+
+
+def to_out(profile: Profile) -> ProfileOut:
+    out = ProfileOut.model_validate(profile, from_attributes=True)
+    out.age = compute_age(profile.date_of_birth)
+    return out
+
+
+def primary_photo_url(profile: Profile) -> Optional[str]:
+    for p in profile.photos or []:
+        if p.get("is_primary"):
+            return p.get("url")
+    return (profile.photos or [{}])[0].get("url") if profile.photos else None
+
+
+def to_card(profile: Profile) -> ProfileCardOut:
+    return ProfileCardOut(
+        id=profile.id, full_name=profile.full_name, age=compute_age(profile.date_of_birth),
+        height_cm=profile.height_cm, religion=profile.religion, caste=profile.caste,
+        mother_tongue=profile.mother_tongue, city=profile.city, state=profile.state,
+        highest_education=profile.highest_education, occupation=profile.occupation,
+        marital_status=profile.marital_status, primary_photo=primary_photo_url(profile),
+        photo_privacy=profile.photo_privacy,
+    )
+
+
+def card_from_es_hit(hit: dict) -> ProfileCardOut:
+    return ProfileCardOut(
+        id=hit["profile_id"], full_name=hit["full_name"], age=hit.get("age"),
+        height_cm=hit.get("height_cm"), religion=hit.get("religion"), caste=hit.get("caste"),
+        mother_tongue=hit.get("mother_tongue"), city=hit.get("city"), state=hit.get("state"),
+        highest_education=hit.get("highest_education"), occupation=hit.get("occupation"),
+        marital_status=hit.get("marital_status"), primary_photo=hit.get("primary_photo"),
+        photo_privacy=hit.get("photo_privacy") or "all_members",
+    )
+
+
+def get_profile_or_404(db: Session, profile_id) -> Profile:
+    profile = db.get(Profile, profile_id)
+    if profile is None:
+        raise ProfileError("Profile not found.")
+    return profile
+
+
+def create_or_update_profile(db: Session, user_id, payload: dict, existing: Optional[Profile]) -> Profile:
+    if existing is None:
+        profile = Profile(user_id=user_id, photos=[], **payload)
+        db.add(profile)
+    else:
+        for field, value in payload.items():
+            setattr(existing, field, value)
+        # Editing a profile after rejection puts it back in the review
+        # queue rather than silently staying rejected or auto-approving.
+        if existing.status == ProfileStatus.REJECTED:
+            existing.status = ProfileStatus.PENDING
+            existing.rejection_reason = None
+        profile = existing
+    db.commit()
+    db.refresh(profile)
+    search_service.index_profile(profile)
+    return profile
+
+
+def save_photo(profile: Profile, file: UploadFile, content: bytes) -> str:
+    if len(content) > settings.UPLOAD_MAX_BYTES:
+        raise ProfileError(f"Photo exceeds the {settings.UPLOAD_MAX_BYTES // (1024*1024)}MB limit.")
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    if ext not in (".jpg", ".jpeg", ".png", ".webp"):
+        raise ProfileError("Only JPG, PNG, or WEBP photos are allowed.")
+
+    profile_dir = os.path.join(settings.UPLOADS_DIR, str(profile.id))
+    os.makedirs(profile_dir, exist_ok=True)
+    filename = f"{uuid.uuid4().hex}{ext}"
+    path = os.path.join(profile_dir, filename)
+
+    with open(path, "wb") as f:
+        f.write(content)
+
+    # Re-encode through Pillow: rejects anything that isn't actually a
+    # valid image (a renamed non-image file won't decode) and strips
+    # EXIF/metadata a photo might carry.
+    try:
+        img = Image.open(path)
+        img.verify()
+    except Exception:
+        os.remove(path)
+        raise ProfileError("That file isn't a valid image.")
+
+    return f"/uploads/{profile.id}/{filename}"
+
+
+def add_photo(db: Session, profile: Profile, url: str, is_primary: bool) -> Profile:
+    photos = list(profile.photos or [])
+    if is_primary or not photos:
+        for p in photos:
+            p["is_primary"] = False
+        photos.append({"url": url, "is_primary": True})
+    else:
+        photos.append({"url": url, "is_primary": False})
+    profile.photos = photos
+    db.commit()
+    db.refresh(profile)
+    search_service.index_profile(profile)
+    return profile
+
+
+def remove_photo(db: Session, profile: Profile, url: str) -> Profile:
+    photos = [p for p in (profile.photos or []) if p.get("url") != url]
+    if photos and not any(p.get("is_primary") for p in photos):
+        photos[0]["is_primary"] = True
+    profile.photos = photos
+    db.commit()
+    db.refresh(profile)
+    search_service.index_profile(profile)
+    return profile

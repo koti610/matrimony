@@ -1,0 +1,77 @@
+import axios from "axios";
+
+const api = axios.create({ baseURL: "/api" });
+
+// FastAPI/Pydantic returns `detail` as a plain string for hand-raised
+// HTTPExceptions, but as a LIST of {type, loc, msg, ...} objects for
+// request-validation (422) errors. React can't render an object as a
+// child, so every call site must funnel error responses through this
+// instead of reading err.response.data.detail directly - otherwise a
+// validation error crashes the whole page instead of showing a message.
+export function errorMessage(err, fallback = "Something went wrong.") {
+  const detail = err?.response?.data?.detail;
+  if (!detail) return fallback;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) return detail.map((d) => d.msg || JSON.stringify(d)).join(" · ");
+  return fallback;
+}
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("matrimony_token");
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+export const AuthAPI = {
+  register: (payload) => api.post("/auth/register", payload).then((r) => r.data),
+  login: (payload) => api.post("/auth/login", payload).then((r) => r.data),
+  me: () => api.get("/auth/me").then((r) => r.data),
+};
+
+export const ProfileAPI = {
+  getMine: () => api.get("/profiles/me").then((r) => r.data),
+  save: (payload) => api.put("/profiles/me", payload).then((r) => r.data),
+  get: (id) => api.get(`/profiles/${id}`).then((r) => r.data),
+  uploadPhoto: (file, isPrimary) => {
+    const form = new FormData();
+    form.append("file", file);
+    return api.post("/profiles/me/photos", form, {
+      params: { is_primary: isPrimary || false },
+      headers: { "Content-Type": "multipart/form-data" },
+    }).then((r) => r.data);
+  },
+  removePhoto: (url) => api.delete("/profiles/me/photos", { params: { url } }).then((r) => r.data),
+};
+
+export const SearchAPI = {
+  search: (filters) => api.post("/search/profiles", filters).then((r) => r.data),
+};
+
+export const InterestAPI = {
+  send: (toProfileId) => api.post("/interests", { to_profile_id: toProfileId }).then((r) => r.data),
+  accept: (id) => api.post(`/interests/${id}/accept`).then((r) => r.data),
+  decline: (id) => api.post(`/interests/${id}/decline`).then((r) => r.data),
+  withdraw: (id) => api.post(`/interests/${id}/withdraw`).then((r) => r.data),
+  received: (status) => api.get("/interests/received", { params: { status: status || undefined } }).then((r) => r.data),
+  sent: (status) => api.get("/interests/sent", { params: { status: status || undefined } }).then((r) => r.data),
+};
+
+export const ShortlistAPI = {
+  add: (targetProfileId) => api.post("/shortlist", { target_profile_id: targetProfileId }).then((r) => r.data),
+  remove: (targetProfileId) => api.delete(`/shortlist/${targetProfileId}`),
+  list: () => api.get("/shortlist").then((r) => r.data),
+};
+
+export const MessageAPI = {
+  send: (toProfileId, body) => api.post("/messages", { to_profile_id: toProfileId, body }).then((r) => r.data),
+  threads: () => api.get("/messages/threads").then((r) => r.data),
+  thread: (otherProfileId) => api.get(`/messages/thread/${otherProfileId}`).then((r) => r.data),
+};
+
+export const AdminAPI = {
+  listProfiles: (status) => api.get("/admin/profiles", { params: { status: status || undefined } }).then((r) => r.data),
+  moderate: (profileId, status, rejectionReason) =>
+    api.post(`/admin/profiles/${profileId}/moderate`, { status, rejection_reason: rejectionReason || null }).then((r) => r.data),
+};
+
+export default api;

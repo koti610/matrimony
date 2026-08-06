@@ -1,0 +1,141 @@
+import React, { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { ProfileAPI, InterestAPI, ShortlistAPI, MessageAPI, errorMessage } from "../api/client.js";
+
+function Row({ label, value }) {
+  if (value === null || value === undefined || value === "") return null;
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", padding: "var(--space-3) 0", borderBottom: "1px solid var(--border)", fontSize: "var(--text-sm)" }}>
+      <span style={{ color: "var(--ink-500)" }}>{label}</span>
+      <span style={{ fontWeight: 600, color: "var(--ink-900)", textAlign: "right" }}>{value}</span>
+    </div>
+  );
+}
+
+function Section({ title, children }) {
+  return (
+    <div className="panel panel-body" style={{ marginBottom: "var(--space-7)" }}>
+      <div className="section-label">{title}</div>
+      {children}
+    </div>
+  );
+}
+
+export default function ProfileDetailPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [profile, setProfile] = useState(null);
+  const [error, setError] = useState("");
+  const [actionMsg, setActionMsg] = useState("");
+  const [messageDraft, setMessageDraft] = useState("");
+  const [sendingMessage, setSendingMessage] = useState(false);
+
+  function load() {
+    ProfileAPI.get(id).then(setProfile).catch((err) => setError(errorMessage(err, "Profile not found.")));
+  }
+  useEffect(load, [id]);
+
+  async function sendInterest() {
+    setActionMsg("");
+    try {
+      await InterestAPI.send(id);
+      setActionMsg("Interest sent!");
+    } catch (err) {
+      setActionMsg(errorMessage(err, "Could not send interest."));
+    }
+  }
+
+  async function shortlist() {
+    try {
+      await ShortlistAPI.add(id);
+      setActionMsg("Added to shortlist.");
+    } catch (err) {
+      setActionMsg(errorMessage(err, "Could not shortlist."));
+    }
+  }
+
+  async function sendMessage() {
+    if (!messageDraft.trim()) return;
+    setSendingMessage(true);
+    try {
+      await MessageAPI.send(id, messageDraft.trim());
+      setMessageDraft("");
+      navigate(`/messages?with=${id}`);
+    } catch (err) {
+      setActionMsg(errorMessage(err, "Could not send message - interest must be accepted first."));
+    } finally {
+      setSendingMessage(false);
+    }
+  }
+
+  if (error) return <div className="page-content"><div className="empty-state">{error}</div></div>;
+  if (!profile) return <div className="page-content"><div className="empty-state">Loading…</div></div>;
+
+  const initials = (profile.full_name || "?").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const primaryPhoto = (profile.photos || []).find((p) => p.is_primary)?.url || profile.photos?.[0]?.url;
+
+  return (
+    <div className="page-content" style={{ maxWidth: 900 }}>
+      <div className="panel panel-body" style={{ display: "flex", gap: "var(--space-8)", marginBottom: "var(--space-7)", flexWrap: "wrap" }}>
+        <div className="profile-photo" style={{ width: 220, flexShrink: 0, borderRadius: "var(--radius)" }}>
+          {primaryPhoto ? <img src={primaryPhoto} alt={profile.full_name} /> : <span className="profile-photo-initials">{initials}</span>}
+        </div>
+        <div style={{ flex: 1, minWidth: 240 }}>
+          <h1 style={{ fontSize: "var(--text-xl)" }}>{profile.full_name}{profile.age ? `, ${profile.age}` : ""}</h1>
+          <div style={{ color: "var(--ink-500)", marginTop: "var(--space-2)" }}>
+            {[profile.height_cm && `${profile.height_cm} cm`, profile.religion, profile.caste, profile.mother_tongue].filter(Boolean).join(" · ")}
+          </div>
+          <div style={{ color: "var(--ink-500)" }}>{[profile.city, profile.state, profile.country].filter(Boolean).join(", ")}</div>
+          <div style={{ color: "var(--ink-500)" }}>{[profile.highest_education, profile.occupation].filter(Boolean).join(" · ")}</div>
+          {profile.about_me && <p style={{ marginTop: "var(--space-5)" }}>{profile.about_me}</p>}
+
+          <div className="row-sm" style={{ marginTop: "var(--space-7)", flexWrap: "wrap" }}>
+            <button className="btn btn-primary" onClick={sendInterest}>Send Interest</button>
+            <button className="btn btn-gold" onClick={shortlist}>★ Shortlist</button>
+          </div>
+          {actionMsg && <div className="field-hint" style={{ marginTop: "var(--space-3)" }}>{actionMsg}</div>}
+
+          <div className="row-sm" style={{ marginTop: "var(--space-6)" }}>
+            <input className="field-input" style={{ flex: 1 }} placeholder="Send a message (requires accepted interest)…" value={messageDraft} onChange={(e) => setMessageDraft(e.target.value)} />
+            <button className="btn btn-sm" disabled={sendingMessage || !messageDraft.trim()} onClick={sendMessage}>Send</button>
+          </div>
+        </div>
+      </div>
+
+      <Section title="Family">
+        <Row label="Father's occupation" value={profile.father_occupation} />
+        <Row label="Mother's occupation" value={profile.mother_occupation} />
+        <Row label="Siblings" value={profile.siblings_count} />
+        <Row label="Family type" value={profile.family_type} />
+        <Row label="Family status" value={profile.family_status} />
+        <Row label="Native place" value={profile.native_place} />
+      </Section>
+
+      <Section title="Education & Career">
+        <Row label="Highest education" value={profile.highest_education} />
+        <Row label="Education detail" value={profile.education_detail} />
+        <Row label="Occupation" value={profile.occupation} />
+        <Row label="Employed in" value={profile.employed_in} />
+        <Row label="Annual income" value={profile.annual_income ? `₹ ${profile.annual_income.toLocaleString("en-IN")}` : null} />
+      </Section>
+
+      <Section title="Horoscope">
+        <Row label="Birth time" value={profile.birth_time} />
+        <Row label="Birth place" value={profile.birth_place} />
+        <Row label="Star / Nakshatra" value={profile.star_nakshatra} />
+        <Row label="Raasi / Moon sign" value={profile.raasi_moon_sign} />
+        <Row label="Gothram" value={profile.gothram} />
+        <Row label="Dosham" value={profile.dosham} />
+      </Section>
+
+      <Section title="Partner Preferences">
+        <Row label="Age range" value={profile.pref_age_min || profile.pref_age_max ? `${profile.pref_age_min ?? "-"} to ${profile.pref_age_max ?? "-"}` : null} />
+        <Row label="Height range (cm)" value={profile.pref_height_min_cm || profile.pref_height_max_cm ? `${profile.pref_height_min_cm ?? "-"} to ${profile.pref_height_max_cm ?? "-"}` : null} />
+        <Row label="Religion" value={(profile.pref_religion || []).join(", ")} />
+        <Row label="Caste" value={(profile.pref_caste || []).join(", ")} />
+        <Row label="Education" value={profile.pref_education} />
+        <Row label="Location" value={profile.pref_location} />
+      </Section>
+    </div>
+  );
+}

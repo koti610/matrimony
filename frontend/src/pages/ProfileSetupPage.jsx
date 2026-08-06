@@ -1,0 +1,312 @@
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ProfileAPI, errorMessage } from "../api/client.js";
+import { useAuth } from "../context/AuthContext.jsx";
+
+const STEPS = ["Personal", "Family", "Education & Career", "Horoscope", "Partner Preferences", "Photos"];
+
+const emptyForm = {
+  full_name: "", gender: "male", date_of_birth: "", height_cm: "", weight_kg: "", marital_status: "never_married",
+  mother_tongue: "Telugu", religion: "Hindu", caste: "", sub_caste: "", physical_status: "normal",
+  profile_created_by: "self", about_me: "", country: "India", state: "", city: "",
+  father_name: "", father_occupation: "", mother_name: "", mother_occupation: "", siblings_count: "",
+  family_type: "nuclear", family_status: "middle_class", native_place: "",
+  highest_education: "", education_detail: "", occupation: "", occupation_detail: "",
+  employed_in: "private", annual_income: "",
+  birth_time: "", birth_place: "", star_nakshatra: "", raasi_moon_sign: "", gothram: "", dosham: "not_sure",
+  pref_age_min: "", pref_age_max: "", pref_height_min_cm: "", pref_height_max_cm: "",
+  pref_marital_status: [], pref_religion: [], pref_caste: [],
+  pref_education: "", pref_occupation: "", pref_income_min: "", pref_location: "",
+  photo_privacy: "all_members",
+};
+
+function Field({ label, children, hint }) {
+  return (
+    <div className="field-group">
+      <label className="field-label">{label}</label>
+      {children}
+      {hint && <span className="field-hint">{hint}</span>}
+    </div>
+  );
+}
+
+function TextField({ label, value, onChange, type = "text", hint }) {
+  return (
+    <Field label={label} hint={hint}>
+      <input className="field-input" type={type} value={value ?? ""} onChange={(e) => onChange(e.target.value)} />
+    </Field>
+  );
+}
+
+function SelectField({ label, value, onChange, options }) {
+  return (
+    <Field label={label}>
+      <select className="field-select" value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </Field>
+  );
+}
+
+function MultiTagField({ label, values, onChange, placeholder }) {
+  const [draft, setDraft] = useState("");
+  function add() {
+    const v = draft.trim();
+    if (v && !values.includes(v)) onChange([...values, v]);
+    setDraft("");
+  }
+  return (
+    <Field label={label}>
+      <div className="row-sm" style={{ flexWrap: "wrap", marginBottom: values.length ? "var(--space-2)" : 0 }}>
+        {values.map((v) => (
+          <span key={v} className="pill pill-gold" style={{ cursor: "pointer" }} onClick={() => onChange(values.filter((x) => x !== v))}>
+            {v} ✕
+          </span>
+        ))}
+      </div>
+      <div className="row-sm">
+        <input className="field-input" placeholder={placeholder} value={draft} onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
+        <button type="button" className="btn btn-sm" onClick={add}>Add</button>
+      </div>
+    </Field>
+  );
+}
+
+export default function ProfileSetupPage() {
+  const { refreshUser } = useAuth();
+  const navigate = useNavigate();
+  const [step, setStep] = useState(0);
+  const [form, setForm] = useState(emptyForm);
+  const [existingStatus, setExistingStatus] = useState(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [profileId, setProfileId] = useState(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+
+  useEffect(() => {
+    ProfileAPI.getMine().then((p) => {
+      setProfileId(p.id);
+      setExistingStatus(p.status);
+      setForm({
+        ...emptyForm, ...p,
+        pref_marital_status: p.pref_marital_status || [], pref_religion: p.pref_religion || [], pref_caste: p.pref_caste || [],
+      });
+    }).catch(() => {});
+  }, []);
+
+  const set = (field) => (value) => setForm((f) => ({ ...f, [field]: value }));
+
+  const canSaveStep0 = form.full_name && form.gender && form.date_of_birth;
+
+  async function handleSave(goNext) {
+    setError("");
+    setSaving(true);
+    try {
+      const payload = { ...form };
+      for (const k of ["height_cm", "weight_kg", "siblings_count", "annual_income", "pref_age_min", "pref_age_max", "pref_height_min_cm", "pref_height_max_cm", "pref_income_min"]) {
+        payload[k] = payload[k] === "" || payload[k] === null ? null : Number(payload[k]);
+      }
+      const saved = await ProfileAPI.save(payload);
+      setProfileId(saved.id);
+      setExistingStatus(saved.status);
+      setSaved(true);
+      await refreshUser();
+      if (goNext && step < STEPS.length - 1) setStep(step + 1);
+    } catch (err) {
+      setError(errorMessage(err, "Could not save your profile."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handlePhotoUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPhotoBusy(true);
+    setError("");
+    try {
+      const isPrimary = (form.photos || []).length === 0;
+      const updated = await ProfileAPI.uploadPhoto(file, isPrimary);
+      setForm((f) => ({ ...f, photos: updated.photos }));
+    } catch (err) {
+      setError(errorMessage(err, "Could not upload photo."));
+    } finally {
+      setPhotoBusy(false);
+      e.target.value = "";
+    }
+  }
+
+  async function handlePhotoRemove(url) {
+    setPhotoBusy(true);
+    try {
+      const updated = await ProfileAPI.removePhoto(url);
+      setForm((f) => ({ ...f, photos: updated.photos }));
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  return (
+    <div className="page-content narrow">
+      <h1 style={{ fontSize: "var(--text-xl)", marginBottom: "var(--space-3)" }}>My Profile</h1>
+      {existingStatus && (
+        <div style={{ marginBottom: "var(--space-6)" }}>
+          {existingStatus === "pending" && <span className="pill pill-gold">Pending admin approval</span>}
+          {existingStatus === "approved" && <span className="pill pill-success">Live &amp; visible in search</span>}
+          {existingStatus === "rejected" && <span className="pill pill-danger">Rejected - edit and resave</span>}
+        </div>
+      )}
+
+      <div className="wizard-steps">
+        {STEPS.map((s, i) => (
+          <div key={s} className={`wizard-step ${i === step ? "active" : i < step ? "done" : ""}`} onClick={() => setStep(i)} style={{ cursor: "pointer" }}>
+            {s}
+          </div>
+        ))}
+      </div>
+
+      <div className="panel panel-body">
+        {step === 0 && (
+          <div className="stack-md">
+            <div className="form-grid">
+              <TextField label="Full name" value={form.full_name} onChange={set("full_name")} />
+              <SelectField label="Gender" value={form.gender} onChange={set("gender")} options={[{ value: "male", label: "Male" }, { value: "female", label: "Female" }]} />
+              <TextField label="Date of birth" type="date" value={form.date_of_birth} onChange={set("date_of_birth")} />
+              <TextField label="Height (cm)" type="number" value={form.height_cm} onChange={set("height_cm")} />
+              <TextField label="Weight (kg)" type="number" value={form.weight_kg} onChange={set("weight_kg")} />
+              <SelectField label="Marital status" value={form.marital_status} onChange={set("marital_status")} options={[
+                { value: "never_married", label: "Never married" }, { value: "divorced", label: "Divorced" },
+                { value: "widowed", label: "Widowed" }, { value: "awaiting_divorce", label: "Awaiting divorce" },
+              ]} />
+              <TextField label="Mother tongue" value={form.mother_tongue} onChange={set("mother_tongue")} />
+              <TextField label="Religion" value={form.religion} onChange={set("religion")} />
+              <TextField label="Caste" value={form.caste} onChange={set("caste")} />
+              <TextField label="Sub-caste" value={form.sub_caste} onChange={set("sub_caste")} />
+              <SelectField label="Physical status" value={form.physical_status} onChange={set("physical_status")} options={[
+                { value: "normal", label: "Normal" }, { value: "physically_challenged", label: "Physically challenged" },
+              ]} />
+              <SelectField label="Profile created by" value={form.profile_created_by} onChange={set("profile_created_by")} options={[
+                { value: "self", label: "Self" }, { value: "parent", label: "Parent" }, { value: "sibling", label: "Sibling" },
+                { value: "relative", label: "Relative" }, { value: "friend", label: "Friend" },
+              ]} />
+              <TextField label="Country" value={form.country} onChange={set("country")} />
+              <TextField label="State" value={form.state} onChange={set("state")} />
+              <TextField label="City" value={form.city} onChange={set("city")} />
+            </div>
+            <div className="field-group">
+              <label className="field-label">About me</label>
+              <textarea className="field-textarea" rows={4} value={form.about_me || ""} onChange={(e) => set("about_me")(e.target.value)} />
+            </div>
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="form-grid">
+            <TextField label="Father's name" value={form.father_name} onChange={set("father_name")} />
+            <TextField label="Father's occupation" value={form.father_occupation} onChange={set("father_occupation")} />
+            <TextField label="Mother's name" value={form.mother_name} onChange={set("mother_name")} />
+            <TextField label="Mother's occupation" value={form.mother_occupation} onChange={set("mother_occupation")} />
+            <TextField label="Number of siblings" type="number" value={form.siblings_count} onChange={set("siblings_count")} />
+            <SelectField label="Family type" value={form.family_type} onChange={set("family_type")} options={[
+              { value: "nuclear", label: "Nuclear" }, { value: "joint", label: "Joint" },
+            ]} />
+            <SelectField label="Family status" value={form.family_status} onChange={set("family_status")} options={[
+              { value: "middle_class", label: "Middle class" }, { value: "upper_middle_class", label: "Upper middle class" },
+              { value: "rich", label: "Rich" }, { value: "affluent", label: "Affluent" },
+            ]} />
+            <TextField label="Native place" value={form.native_place} onChange={set("native_place")} />
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="form-grid">
+            <TextField label="Highest education" value={form.highest_education} onChange={set("highest_education")} hint="e.g. B.Tech, M.S., MBBS" />
+            <TextField label="Education detail" value={form.education_detail} onChange={set("education_detail")} hint="College / university" />
+            <TextField label="Occupation" value={form.occupation} onChange={set("occupation")} />
+            <TextField label="Occupation detail" value={form.occupation_detail} onChange={set("occupation_detail")} hint="Company / role" />
+            <SelectField label="Employed in" value={form.employed_in} onChange={set("employed_in")} options={[
+              { value: "government", label: "Government" }, { value: "private", label: "Private" },
+              { value: "business", label: "Business" }, { value: "not_employed", label: "Not employed" },
+            ]} />
+            <TextField label="Annual income (INR)" type="number" value={form.annual_income} onChange={set("annual_income")} />
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="form-grid">
+            <TextField label="Birth time" value={form.birth_time} onChange={set("birth_time")} hint="e.g. 14:35" />
+            <TextField label="Birth place" value={form.birth_place} onChange={set("birth_place")} />
+            <TextField label="Star / Nakshatra" value={form.star_nakshatra} onChange={set("star_nakshatra")} />
+            <TextField label="Raasi / Moon sign" value={form.raasi_moon_sign} onChange={set("raasi_moon_sign")} />
+            <TextField label="Gothram" value={form.gothram} onChange={set("gothram")} />
+            <SelectField label="Dosham" value={form.dosham} onChange={set("dosham")} options={[
+              { value: "none", label: "None" }, { value: "manglik", label: "Manglik" },
+              { value: "other", label: "Other" }, { value: "not_sure", label: "Not sure" },
+            ]} />
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="stack-md">
+            <div className="form-grid">
+              <TextField label="Partner age min" type="number" value={form.pref_age_min} onChange={set("pref_age_min")} />
+              <TextField label="Partner age max" type="number" value={form.pref_age_max} onChange={set("pref_age_max")} />
+              <TextField label="Partner height min (cm)" type="number" value={form.pref_height_min_cm} onChange={set("pref_height_min_cm")} />
+              <TextField label="Partner height max (cm)" type="number" value={form.pref_height_max_cm} onChange={set("pref_height_max_cm")} />
+              <TextField label="Preferred education" value={form.pref_education} onChange={set("pref_education")} />
+              <TextField label="Preferred occupation" value={form.pref_occupation} onChange={set("pref_occupation")} />
+              <TextField label="Minimum income (INR)" type="number" value={form.pref_income_min} onChange={set("pref_income_min")} />
+              <TextField label="Preferred location" value={form.pref_location} onChange={set("pref_location")} />
+            </div>
+            <MultiTagField label="Preferred marital status" values={form.pref_marital_status} onChange={set("pref_marital_status")} placeholder="e.g. never_married" />
+            <MultiTagField label="Preferred religion" values={form.pref_religion} onChange={set("pref_religion")} placeholder="e.g. Hindu" />
+            <MultiTagField label="Preferred caste" values={form.pref_caste} onChange={set("pref_caste")} placeholder="e.g. Kamma" />
+          </div>
+        )}
+
+        {step === 5 && (
+          <div className="stack-md">
+            {!profileId && <div className="empty-state">Save your basic details first (step 1), then come back to add photos.</div>}
+            {profileId && (
+              <>
+                <SelectField label="Who can see my photos" value={form.photo_privacy} onChange={set("photo_privacy")} options={[
+                  { value: "all_members", label: "All members" }, { value: "connections_only", label: "Only accepted connections" },
+                ]} />
+                <div className="row-sm" style={{ flexWrap: "wrap" }}>
+                  {(form.photos || []).map((p) => (
+                    <div key={p.url} style={{ position: "relative" }}>
+                      <img src={p.url} alt="" style={{ width: 120, height: 150, objectFit: "cover", borderRadius: "var(--radius-sm)", border: p.is_primary ? "3px solid var(--gold-500)" : "1px solid var(--border)" }} />
+                      <button type="button" className="btn btn-sm btn-danger" style={{ position: "absolute", top: 4, right: 4, padding: "2px 8px" }} onClick={() => handlePhotoRemove(p.url)}>✕</button>
+                      {p.is_primary && <span className="pill pill-gold" style={{ position: "absolute", bottom: 4, left: 4 }}>Primary</span>}
+                    </div>
+                  ))}
+                </div>
+                <div>
+                  <input type="file" accept="image/*" onChange={handlePhotoUpload} disabled={photoBusy} />
+                  <div className="field-hint">JPG, PNG, or WEBP, up to 8MB. First photo becomes your primary photo automatically.</div>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      {error && <div className="diagnostic-callout" style={{ marginTop: "var(--space-6)" }}>{error}</div>}
+      {saved && !error && <div className="success-callout" style={{ marginTop: "var(--space-6)" }}>Saved.</div>}
+
+      <div className="row-sm" style={{ marginTop: "var(--space-7)", justifyContent: "space-between" }}>
+        <button className="btn" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
+        <div className="row-sm">
+          <button className="btn" disabled={saving || !canSaveStep0} onClick={() => handleSave(false)}>Save</button>
+          {step < STEPS.length - 1 ? (
+            <button className="btn btn-primary" disabled={saving || !canSaveStep0} onClick={() => handleSave(true)}>Save &amp; continue</button>
+          ) : (
+            <button className="btn btn-gold" disabled={saving} onClick={() => navigate("/search")}>Done - start searching</button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
