@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ProfileAPI, InterestAPI, ShortlistAPI, MessageAPI, errorMessage } from "../api/client.js";
+import VerifiedBadge from "../components/VerifiedBadge.jsx";
+
+const REPORT_REASONS = [
+  ["fake_profile", "Fake profile"], ["inappropriate_content", "Inappropriate content"],
+  ["harassment", "Harassment"], ["already_married", "Already married"], ["other", "Other"],
+];
 
 function Row({ label, value }) {
   if (value === null || value === undefined || value === "") return null;
@@ -29,9 +35,15 @@ export default function ProfileDetailPage() {
   const [actionMsg, setActionMsg] = useState("");
   const [messageDraft, setMessageDraft] = useState("");
   const [sendingMessage, setSendingMessage] = useState(false);
+  const [compatibility, setCompatibility] = useState(null);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState("fake_profile");
+  const [reportDetails, setReportDetails] = useState("");
+  const [blocked, setBlocked] = useState(false);
 
   function load() {
     ProfileAPI.get(id).then(setProfile).catch((err) => setError(errorMessage(err, "Profile not found.")));
+    ProfileAPI.getCompatibility(id).then(setCompatibility).catch(() => setCompatibility(null));
   }
   useEffect(load, [id]);
 
@@ -68,6 +80,27 @@ export default function ProfileDetailPage() {
     }
   }
 
+  async function blockProfile() {
+    try {
+      await ProfileAPI.block(id);
+      setBlocked(true);
+      setActionMsg("Profile blocked.");
+    } catch (err) {
+      setActionMsg(errorMessage(err, "Could not block profile."));
+    }
+  }
+
+  async function submitReport() {
+    try {
+      await ProfileAPI.report(id, reportReason, reportDetails || undefined);
+      setReportOpen(false);
+      setReportDetails("");
+      setActionMsg("Report submitted - our team will review it.");
+    } catch (err) {
+      setActionMsg(errorMessage(err, "Could not submit report."));
+    }
+  }
+
   if (error) return <div className="page-content"><div className="empty-state">{error}</div></div>;
   if (!profile) return <div className="page-content"><div className="empty-state">Loading…</div></div>;
 
@@ -81,7 +114,10 @@ export default function ProfileDetailPage() {
           {primaryPhoto ? <img src={primaryPhoto} alt={profile.full_name} /> : <span className="profile-photo-initials">{initials}</span>}
         </div>
         <div style={{ flex: 1, minWidth: 240 }}>
-          <h1 style={{ fontSize: "var(--text-xl)" }}>{profile.full_name}{profile.age ? `, ${profile.age}` : ""}</h1>
+          <div className="row-sm" style={{ gap: 10 }}>
+            <h1 style={{ fontSize: "var(--text-xl)" }}>{profile.full_name}{profile.age ? `, ${profile.age}` : ""}</h1>
+            {profile.is_verified && <VerifiedBadge />}
+          </div>
           <div style={{ color: "var(--ink-500)", marginTop: "var(--space-2)" }}>
             {[profile.height_cm && `${profile.height_cm} cm`, profile.religion, profile.caste, profile.mother_tongue].filter(Boolean).join(" · ")}
           </div>
@@ -92,7 +128,24 @@ export default function ProfileDetailPage() {
           <div className="row-sm" style={{ marginTop: "var(--space-7)", flexWrap: "wrap" }}>
             <button className="btn btn-primary" onClick={sendInterest}>Send Interest</button>
             <button className="btn btn-gold" onClick={shortlist}>★ Shortlist</button>
+            {!blocked && <button className="btn btn-sm" onClick={blockProfile}>Block</button>}
+            <button className="btn btn-sm" onClick={() => setReportOpen((v) => !v)}>Report</button>
           </div>
+          {reportOpen && (
+            <div className="panel panel-body-sm" style={{ marginTop: "var(--space-4)" }}>
+              <div className="field-group">
+                <label className="field-label">Reason</label>
+                <select className="field-select" value={reportReason} onChange={(e) => setReportReason(e.target.value)}>
+                  {REPORT_REASONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </div>
+              <div className="field-group">
+                <label className="field-label">Details (optional)</label>
+                <textarea className="field-textarea" rows={3} value={reportDetails} onChange={(e) => setReportDetails(e.target.value)} />
+              </div>
+              <button className="btn btn-sm btn-danger" onClick={submitReport}>Submit report</button>
+            </div>
+          )}
           {actionMsg && <div className="field-hint" style={{ marginTop: "var(--space-3)" }}>{actionMsg}</div>}
 
           <div className="row-sm" style={{ marginTop: "var(--space-6)" }}>
@@ -136,6 +189,24 @@ export default function ProfileDetailPage() {
         <Row label="Education" value={profile.pref_education} />
         <Row label="Location" value={profile.pref_location} />
       </Section>
+
+      {compatibility && (
+        <Section title="Horoscope Compatibility">
+          <div className="row-sm" style={{ marginBottom: "var(--space-4)" }}>
+            <div style={{ flex: 1, height: 10, borderRadius: "var(--radius-pill)", background: "var(--cream-100)", overflow: "hidden" }}>
+              <div style={{
+                width: `${compatibility.percentage}%`, height: "100%",
+                background: compatibility.percentage >= 60 ? "var(--success)" : "var(--gold-500)",
+              }} />
+            </div>
+            <strong style={{ color: "var(--maroon-900)" }}>{compatibility.score} / {compatibility.max_score}</strong>
+          </div>
+          <Row label="Gana match" value={`${compatibility.gana_a} · ${compatibility.gana_b} (${compatibility.gana_points} pts)`} />
+          <Row label="Nadi" value={compatibility.nadi_dosha ? `Same Nadi - dosha (${compatibility.nadi_points} pts)` : `Different Nadi (${compatibility.nadi_points} pts)`} />
+          {compatibility.manglik_mismatch && <Row label="Manglik" value="Mismatch - one profile is Manglik, the other isn't" />}
+          <div className="field-hint" style={{ marginTop: "var(--space-4)" }}>{compatibility.note}</div>
+        </Section>
+      )}
     </div>
   );
 }

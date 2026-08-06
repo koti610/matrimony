@@ -1,21 +1,32 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
+from app.core.rate_limit import limiter
 from app.core.security import hash_password, verify_password, create_access_token
+from app.models.otp_models import OTPPurpose
 from app.models.user_models import User
-from app.schemas.auth_schemas import RegisterIn, LoginIn, TokenOut, UserOut
+from app.schemas.auth_schemas import (
+    RegisterIn, LoginIn, TokenOut, UserOut, OTPVerifyIn, ForgotPasswordIn, ResetPasswordIn,
+)
+from app.services import otp_service
+from app.services.otp_service import OTPError
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
 def _user_out(user: User) -> UserOut:
-    return UserOut(id=user.id, email=user.email, phone=user.phone, is_admin=user.is_admin, has_profile=user.profile is not None)
+    return UserOut(
+        id=user.id, email=user.email, phone=user.phone, is_admin=user.is_admin,
+        has_profile=user.profile is not None, email_verified=user.email_verified, is_premium=user.is_premium,
+    )
 
 
 @router.post("/register", response_model=TokenOut, status_code=201)
-def register(payload: RegisterIn, db: Session = Depends(get_db)):
+@limiter.limit(settings.RATE_LIMIT_REGISTER)
+def register(request: Request, payload: RegisterIn, db: Session = Depends(get_db)):
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(409, "An account with this email already exists.")
     if payload.phone and db.query(User).filter(User.phone == payload.phone).first():
@@ -25,12 +36,14 @@ def register(payload: RegisterIn, db: Session = Depends(get_db)):
     db.add(user)
     db.commit()
     db.refresh(user)
+    otp_service.issue_code(db, user, OTPPurpose.VERIFY_EMAIL)
     token = create_access_token(str(user.id))
     return TokenOut(access_token=token, user=_user_out(user))
 
 
 @router.post("/login", response_model=TokenOut)
-def login(payload: LoginIn, db: Session = Depends(get_db)):
+@limiter.limit(settings.RATE_LIMIT_LOGIN)
+def login(request: Request, payload: LoginIn, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == payload.email).first()
     if user is None or not verify_password(payload.password, user.password_hash):
         raise HTTPException(401, "Incorrect email or password.")
@@ -43,3 +56,50 @@ def login(payload: LoginIn, db: Session = Depends(get_db)):
 @router.get("/me", response_model=UserOut)
 def me(user: User = Depends(get_current_user)):
     return _user_out(user)
+
+
+@router.post("/otp/request", status_code=204)
+@limiter.limit(settings.RATE_LIMIT_OTP)
+def request_email_otp(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user.email_verified:
+        raise HTTPException(400, "Email is already verified.")
+    otp_service.issue_code(db, user, OTPPurpose.VERIFY_EMAIL)
+
+
+@router.post("/otp/verify", response_model=UserOut)
+def verify_email_otp(payload: OTPVerifyIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    try:
+        otp_service.verify_code(db, user, OTPPurpose.VERIFY_EMAIL, payload.code)
+    except OTPError as exc:
+        raise HTTPException(422, str(exc))
+    user.email_verified = True
+    db.commit()
+    db.refresh(user)
+    return _user_out(user)
+
+
+@router.post("/password/forgot", status_code=204)
+@limiter.limit(settings.RATE_LIMIT_OTP)
+def forgot_password(request: Request, payload: ForgotPasswordIn, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == payload.email).first()
+    # Always return 204 whether or not the email exists - a differing
+    # response would let this endpoint be used to enumerate accounts.
+    if user is not None:
+        otp_service.issue_code(db, user, OTPPurpose.RESET_PASSWORD)
+
+
+@router.post("/password/reset", response_model=TokenOut)
+@limiter.limit(settings.RATE_LIMIT_OTP)
+def reset_password(request: Request, payload: ResetPasswordIn, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == payload.email).first()
+    if user is None:
+        raise HTTPException(422, "Incorrect code.")
+    try:
+        otp_service.verify_code(db, user, OTPPurpose.RESET_PASSWORD, payload.code)
+    except OTPError as exc:
+        raise HTTPException(422, str(exc))
+    user.password_hash = hash_password(payload.new_password)
+    db.commit()
+    db.refresh(user)
+    token = create_access_token(str(user.id))
+    return TokenOut(access_token=token, user=_user_out(user))

@@ -98,6 +98,13 @@ class Profile(Base):
     status = Column(Enum(ProfileStatus, values_callable=lambda o: [e.value for e in o]), nullable=False, default=ProfileStatus.PENDING)
     rejection_reason = Column(String(300), nullable=True)
 
+    # --- Identity verification (separate from moderation status above -
+    # a profile can be approved and visible while still not carrying the
+    # "Verified" badge, which requires the member to submit an ID/photo
+    # for an admin to manually confirm) ---
+    verification_status = Column(String(20), nullable=False, default="none")  # none | pending | verified | rejected
+    is_verified = Column(Boolean, nullable=False, default=False)
+
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

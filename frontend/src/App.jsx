@@ -3,6 +3,8 @@ import { Routes, Route, Navigate, NavLink } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx";
+import EmailVerificationBanner from "./components/EmailVerificationBanner.jsx";
 import ProfileSetupPage from "./pages/ProfileSetupPage.jsx";
 import SearchPage from "./pages/SearchPage.jsx";
 import ProfileDetailPage from "./pages/ProfileDetailPage.jsx";
@@ -64,9 +66,11 @@ function AppInner() {
   return (
     <div className="app-shell">
       <NavBar />
+      <EmailVerificationBanner />
       <Routes>
         <Route path="/login" element={user ? <Navigate to="/search" replace /> : <LoginPage />} />
         <Route path="/register" element={user ? <Navigate to="/search" replace /> : <RegisterPage />} />
+        <Route path="/forgot-password" element={user ? <Navigate to="/search" replace /> : <ForgotPasswordPage />} />
         <Route path="/profile/setup" element={<Guard><ProfileSetupPage /></Guard>} />
         <Route path="/profile/:id" element={<Guard><ProfileDetailPage /></Guard>} />
         <Route path="/search" element={<Guard><SearchPage /></Guard>} />

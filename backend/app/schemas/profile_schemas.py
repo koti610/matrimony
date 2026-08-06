@@ -94,6 +94,9 @@ class ProfileOut(ProfileBase):
     photos: List[PhotoOut] = []
     status: ProfileStatus
     rejection_reason: Optional[str] = None
+    verification_status: str = "none"
+    is_verified: bool = False
+    is_premium: bool = False
     created_at: datetime
     age: Optional[int] = None  # computed - see profile_service.to_out
 
@@ -115,6 +118,7 @@ class ProfileCardOut(BaseModel):
     marital_status: Optional[str] = None
     primary_photo: Optional[str] = None
     photo_privacy: Optional[str] = "all_members"
+    is_verified: bool = False
 
 
 class SearchFiltersIn(BaseModel):

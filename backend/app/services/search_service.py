@@ -48,6 +48,7 @@ _INDEX_MAPPING = {
             "primary_photo": {"type": "keyword", "index": False},
             "photo_privacy": {"type": "keyword", "index": False},
             "status": {"type": "keyword"},
+            "is_verified": {"type": "boolean"},
             "created_at": {"type": "date"},
         }
     }
@@ -110,6 +111,7 @@ def index_profile(profile) -> None:
         "primary_photo": _primary_photo(profile.photos),
         "photo_privacy": profile.photo_privacy,
         "status": profile.status.value if hasattr(profile.status, "value") else profile.status,
+        "is_verified": bool(profile.is_verified),
         "created_at": (profile.created_at or datetime.utcnow()).isoformat(),
     }
     try:
@@ -130,7 +132,7 @@ def delete_profile_doc(profile_id) -> None:
         logger.exception("Failed to delete profile %s from Elasticsearch", profile_id)
 
 
-def search_profiles(filters, searcher_gender: str, exclude_profile_id=None) -> dict:
+def search_profiles(filters, searcher_gender: str, exclude_profile_id=None, exclude_profile_ids=None) -> dict:
     """Member-facing search: always opposite-gender, always approved -
     matching the standard matrimony-site default (a man's search shows
     women and vice versa)."""
@@ -183,14 +185,19 @@ def search_profiles(filters, searcher_gender: str, exclude_profile_id=None) -> d
     if filters.occupation:
         filter_clauses.append({"match": {"occupation": filters.occupation}})
 
+    excluded_ids = {str(p) for p in (exclude_profile_ids or [])}
     if exclude_profile_id:
-        filter_clauses.append({"bool": {"must_not": [{"term": {"profile_id": str(exclude_profile_id)}}]}})
+        excluded_ids.add(str(exclude_profile_id))
+    if excluded_ids:
+        filter_clauses.append({"bool": {"must_not": [{"terms": {"profile_id": list(excluded_ids)}}]}})
 
     query = {"bool": {"filter": filter_clauses}}
     if must:
         query["bool"]["must"] = must
 
-    sort = ["_score"] if filters.q else [{"created_at": "desc"}]
+    # Verified profiles surface first within a sort tier - the same
+    # "verified members rank higher" pattern real matrimony sites use.
+    sort = ["_score", {"is_verified": "desc"}] if filters.q else [{"is_verified": "desc"}, {"created_at": "desc"}]
     frm = max(0, (filters.page - 1) * filters.page_size)
 
     resp = get_client().search(

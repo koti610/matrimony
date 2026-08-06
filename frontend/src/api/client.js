@@ -26,6 +26,10 @@ export const AuthAPI = {
   register: (payload) => api.post("/auth/register", payload).then((r) => r.data),
   login: (payload) => api.post("/auth/login", payload).then((r) => r.data),
   me: () => api.get("/auth/me").then((r) => r.data),
+  requestOtp: () => api.post("/auth/otp/request"),
+  verifyOtp: (code) => api.post("/auth/otp/verify", { code }).then((r) => r.data),
+  forgotPassword: (email) => api.post("/auth/password/forgot", { email }),
+  resetPassword: (payload) => api.post("/auth/password/reset", payload).then((r) => r.data),
 };
 
 export const ProfileAPI = {
@@ -41,6 +45,13 @@ export const ProfileAPI = {
     }).then((r) => r.data);
   },
   removePhoto: (url) => api.delete("/profiles/me/photos", { params: { url } }).then((r) => r.data),
+  requestVerification: () => api.post("/profiles/me/verification/request").then((r) => r.data),
+  getViewers: () => api.get("/profiles/me/viewers").then((r) => r.data),
+  getBlocked: () => api.get("/profiles/me/blocked").then((r) => r.data),
+  block: (profileId) => api.post(`/profiles/${profileId}/block`).then((r) => r.data),
+  unblock: (profileId) => api.delete(`/profiles/${profileId}/block`),
+  report: (profileId, reason, details) => api.post(`/profiles/${profileId}/report`, { reason, details }).then((r) => r.data),
+  getCompatibility: (profileId) => api.get(`/profiles/${profileId}/compatibility`).then((r) => r.data),
 };
 
 export const SearchAPI = {
@@ -72,6 +83,11 @@ export const AdminAPI = {
   listProfiles: (status) => api.get("/admin/profiles", { params: { status: status || undefined } }).then((r) => r.data),
   moderate: (profileId, status, rejectionReason) =>
     api.post(`/admin/profiles/${profileId}/moderate`, { status, rejection_reason: rejectionReason || null }).then((r) => r.data),
+  listVerifications: () => api.get("/admin/verifications").then((r) => r.data),
+  setVerification: (profileId, approve) => api.post(`/admin/profiles/${profileId}/verify`, null, { params: { approve } }).then((r) => r.data),
+  setPremium: (profileId, isPremium) => api.post(`/admin/profiles/${profileId}/premium`, null, { params: { is_premium: isPremium } }).then((r) => r.data),
+  listReports: (status) => api.get("/admin/reports", { params: { status: status || undefined } }).then((r) => r.data),
+  resolveReport: (reportId, status) => api.post(`/admin/reports/${reportId}/resolve`, { status }).then((r) => r.data),
 };
 
 export default api;

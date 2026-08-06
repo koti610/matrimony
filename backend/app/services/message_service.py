@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.models.message_models import Message
 from app.models.profile_models import Profile
-from app.services import interest_service, profile_service
+from app.services import interest_service, profile_service, safety_service
 
 
 class MessageError(Exception):
@@ -13,6 +13,8 @@ class MessageError(Exception):
 def send_message(db: Session, from_profile_id, to_profile_id, body: str) -> Message:
     if from_profile_id == to_profile_id:
         raise MessageError("You can't message yourself.")
+    if safety_service.is_blocked_either_way(db, from_profile_id, to_profile_id):
+        raise MessageError("You can't message this profile.")
     if not interest_service.are_connected(db, from_profile_id, to_profile_id):
         raise MessageError("You can only message a profile once interest has been accepted on either side.")
     if not body.strip():

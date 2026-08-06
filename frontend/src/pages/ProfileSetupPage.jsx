@@ -84,6 +84,8 @@ export default function ProfileSetupPage() {
   const [saved, setSaved] = useState(false);
   const [profileId, setProfileId] = useState(null);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [viewers, setViewers] = useState(null);
+  const [verifying, setVerifying] = useState(false);
 
   useEffect(() => {
     ProfileAPI.getMine().then((p) => {
@@ -93,8 +95,21 @@ export default function ProfileSetupPage() {
         ...emptyForm, ...p,
         pref_marital_status: p.pref_marital_status || [], pref_religion: p.pref_religion || [], pref_caste: p.pref_caste || [],
       });
+      ProfileAPI.getViewers().then(setViewers).catch(() => {});
     }).catch(() => {});
   }, []);
+
+  async function requestVerification() {
+    setVerifying(true);
+    try {
+      const updated = await ProfileAPI.requestVerification();
+      setForm((f) => ({ ...f, verification_status: updated.verification_status, is_verified: updated.is_verified }));
+    } catch (err) {
+      setError(errorMessage(err, "Could not request verification."));
+    } finally {
+      setVerifying(false);
+    }
+  }
 
   const set = (field) => (value) => setForm((f) => ({ ...f, [field]: value }));
 
@@ -152,10 +167,38 @@ export default function ProfileSetupPage() {
     <div className="page-content narrow">
       <h1 style={{ fontSize: "var(--text-xl)", marginBottom: "var(--space-3)" }}>My Profile</h1>
       {existingStatus && (
-        <div style={{ marginBottom: "var(--space-6)" }}>
+        <div className="row-sm" style={{ marginBottom: "var(--space-4)", flexWrap: "wrap" }}>
           {existingStatus === "pending" && <span className="pill pill-gold">Pending admin approval</span>}
           {existingStatus === "approved" && <span className="pill pill-success">Live &amp; visible in search</span>}
           {existingStatus === "rejected" && <span className="pill pill-danger">Rejected - edit and resave</span>}
+
+          {form.verification_status === "verified" && <span className="pill pill-success">✓ Verified</span>}
+          {form.verification_status === "pending" && <span className="pill pill-gold">Verification pending</span>}
+          {(form.verification_status === "none" || form.verification_status === "rejected") && profileId && (
+            <button className="btn btn-sm" disabled={verifying} onClick={requestVerification}>
+              {form.verification_status === "rejected" ? "Re-request verification" : "Get Verified"}
+            </button>
+          )}
+        </div>
+      )}
+
+      {viewers && (
+        <div className="panel panel-body-sm" style={{ marginBottom: "var(--space-6)" }}>
+          <div className="section-label" style={{ marginBottom: "var(--space-2)" }}>Profile views</div>
+          {viewers.total_viewers === 0 && <div className="field-hint">No one has viewed your profile yet.</div>}
+          {viewers.total_viewers > 0 && viewers.viewers === null && (
+            <div className="field-hint">{viewers.total_viewers} member(s) viewed your profile. Upgrade to Premium to see who.</div>
+          )}
+          {viewers.viewers && viewers.viewers.length > 0 && (
+            <div className="stack-sm">
+              {viewers.viewers.map((v) => (
+                <div key={v.profile.id} className="row-sm" style={{ justifyContent: "space-between" }}>
+                  <span>{v.profile.full_name}</span>
+                  <span className="field-hint">{new Date(v.last_viewed_at).toLocaleDateString()}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

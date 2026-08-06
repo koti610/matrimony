@@ -8,7 +8,7 @@ from app.models.user_models import User
 from app.models.profile_models import Profile
 from app.models.interest_models import InterestStatus
 from app.schemas.interest_schemas import InterestCreateIn, InterestOut, ShortlistCreateIn, ShortlistOut
-from app.services import interest_service, profile_service
+from app.services import interest_service, profile_service, notification_service
 from app.services.interest_service import InterestError
 
 router = APIRouter(prefix="/api/interests", tags=["interests"])
@@ -34,9 +34,10 @@ def _interest_out(db: Session, interest, viewer_profile_id) -> InterestOut:
 def send_interest(payload: InterestCreateIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     profile_id = _require_profile(user)
     try:
-        interest = interest_service.send_interest(db, profile_id, payload.to_profile_id)
+        interest = interest_service.send_interest(db, profile_id, payload.to_profile_id, is_premium=user.is_premium)
     except InterestError as exc:
         raise HTTPException(422, str(exc))
+    notification_service.notify_interest_received(db, interest)
     return _interest_out(db, interest, profile_id)
 
 
@@ -47,6 +48,7 @@ def accept_interest(interest_id: str, user: User = Depends(get_current_user), db
         interest = interest_service.respond_to_interest(db, profile_id, interest_id, accept=True)
     except InterestError as exc:
         raise HTTPException(422, str(exc))
+    notification_service.notify_interest_accepted(db, interest)
     return _interest_out(db, interest, profile_id)
 
 

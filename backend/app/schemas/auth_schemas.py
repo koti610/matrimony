@@ -27,6 +27,29 @@ class UserOut(BaseModel):
     phone: Optional[str] = None
     is_admin: bool
     has_profile: bool = False
+    email_verified: bool = False
+    is_premium: bool = False
+
+
+class OTPVerifyIn(BaseModel):
+    code: str
+
+
+class ForgotPasswordIn(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordIn(BaseModel):
+    email: EmailStr
+    code: str
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def password_strength(cls, v: str) -> str:
+        if len(v) < 8:
+            raise ValueError("Password must be at least 8 characters.")
+        return v
 
 
 class TokenOut(BaseModel):

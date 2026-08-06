@@ -4,36 +4,64 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 
 from app.core.config import settings
-from app.core.database import Base, engine, SessionLocal
+from app.core.database import SessionLocal
+from app.core.rate_limit import limiter
 from app.core.security import hash_password
 from app.models.user_models import User
 from app.services import search_service
-from app.api import routes_auth, routes_profiles, routes_search, routes_interests, routes_messages, routes_admin
+from app.api import (
+    routes_auth, routes_profiles, routes_search, routes_interests, routes_messages, routes_admin,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger("matrimony.main")
 
-DEFAULT_ADMIN_EMAIL = "admin@telugumatrimony.com"
-DEFAULT_ADMIN_PASSWORD = "administrator"
+if settings.SENTRY_DSN:
+    import sentry_sdk
+    sentry_sdk.init(dsn=settings.SENTRY_DSN, environment=settings.ENVIRONMENT, traces_sample_rate=0.1)
+    logger.info("Sentry error tracking enabled.")
+
+
+def _check_production_secrets() -> None:
+    if settings.ENVIRONMENT != "production":
+        return
+    bad = settings.insecure_defaults_in_use()
+    if bad:
+        raise RuntimeError(
+            "Refusing to start with ENVIRONMENT=production while these settings still have "
+            f"their insecure default value: {', '.join(bad)}. Override them via environment "
+            "variables or a .env file before deploying."
+        )
 
 
 def _bootstrap_admin() -> None:
     db = SessionLocal()
     try:
-        if db.query(User).filter(User.email == DEFAULT_ADMIN_EMAIL).first() is None:
-            db.add(User(email=DEFAULT_ADMIN_EMAIL, password_hash=hash_password(DEFAULT_ADMIN_PASSWORD), is_admin=True))
+        if db.query(User).filter(User.email == settings.DEFAULT_ADMIN_EMAIL).first() is None:
+            db.add(User(
+                email=settings.DEFAULT_ADMIN_EMAIL, password_hash=hash_password(settings.DEFAULT_ADMIN_PASSWORD),
+                is_admin=True, email_verified=True,
+            ))
             db.commit()
-            logger.info("Created default admin account (%s / %s) - change this password in any real deployment.",
-                        DEFAULT_ADMIN_EMAIL, DEFAULT_ADMIN_PASSWORD)
+            logger.info(
+                "Created default admin account (%s). %s", settings.DEFAULT_ADMIN_EMAIL,
+                "Set DEFAULT_ADMIN_PASSWORD in production instead of using the built-in default."
+                if settings.DEFAULT_ADMIN_PASSWORD == "administrator" else "",
+            )
     finally:
         db.close()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    _check_production_secrets()
+    # Schema is owned by Alembic migrations (see docker-entrypoint.sh,
+    # which runs `alembic upgrade head` before the app starts) - not
+    # created here, so there's exactly one source of truth for schema.
     _bootstrap_admin()
     try:
         search_service.ensure_index()
@@ -44,10 +72,19 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
 
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# Auth is Bearer-token-based (Authorization header), not cookie-based, so
+# allow_credentials is never needed here - and per the CORS spec a
+# wildcard origin combined with allow_credentials=True is invalid anyway
+# (browsers reject it). Leaving credentials off lets CORS_ORIGINS stay a
+# simple wildcard for local/demo use while still being correct if it's
+# later locked down to a real origin list for production.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS.split(",") if settings.CORS_ORIGINS != "*" else ["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

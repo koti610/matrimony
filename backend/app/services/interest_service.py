@@ -1,19 +1,34 @@
+from datetime import datetime, timedelta
+
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.interest_models import Interest, InterestStatus, Shortlist
 from app.models.profile_models import Profile
+from app.services import safety_service
 
 
 class InterestError(Exception):
     pass
 
 
-def send_interest(db: Session, from_profile_id, to_profile_id) -> Interest:
+def daily_interest_count(db: Session, from_profile_id) -> int:
+    since = datetime.utcnow() - timedelta(hours=24)
+    return db.query(Interest).filter(Interest.from_profile_id == from_profile_id, Interest.created_at >= since).count()
+
+
+def send_interest(db: Session, from_profile_id, to_profile_id, is_premium: bool = False) -> Interest:
     if from_profile_id == to_profile_id:
         raise InterestError("You can't send interest to your own profile.")
     if db.get(Profile, to_profile_id) is None:
         raise InterestError("Profile not found.")
+    if safety_service.is_blocked_either_way(db, from_profile_id, to_profile_id):
+        raise InterestError("You can't send interest to this profile.")
+    if not is_premium and daily_interest_count(db, from_profile_id) >= settings.FREE_TIER_DAILY_INTEREST_LIMIT:
+        raise InterestError(
+            f"Free members can send up to {settings.FREE_TIER_DAILY_INTEREST_LIMIT} interests per day. Upgrade to Premium for unlimited."
+        )
 
     existing = db.query(Interest).filter(
         Interest.from_profile_id == from_profile_id, Interest.to_profile_id == to_profile_id,

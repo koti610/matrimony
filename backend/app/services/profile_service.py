@@ -1,5 +1,4 @@
-import os
-import uuid
+import io
 from datetime import date
 from typing import Optional
 
@@ -10,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.profile_models import Profile, ProfileStatus
 from app.schemas.profile_schemas import ProfileCardOut, ProfileOut
-from app.services import search_service
+from app.services import search_service, storage_service
 
 
 class ProfileError(Exception):
@@ -30,6 +29,7 @@ def compute_age(dob: Optional[date]) -> Optional[int]:
 def to_out(profile: Profile) -> ProfileOut:
     out = ProfileOut.model_validate(profile, from_attributes=True)
     out.age = compute_age(profile.date_of_birth)
+    out.is_premium = bool(profile.user and profile.user.is_premium)
     return out
 
 
@@ -47,7 +47,7 @@ def to_card(profile: Profile) -> ProfileCardOut:
         mother_tongue=profile.mother_tongue, city=profile.city, state=profile.state,
         highest_education=profile.highest_education, occupation=profile.occupation,
         marital_status=profile.marital_status, primary_photo=primary_photo_url(profile),
-        photo_privacy=profile.photo_privacy,
+        photo_privacy=profile.photo_privacy, is_verified=bool(profile.is_verified),
     )
 
 
@@ -58,7 +58,7 @@ def card_from_es_hit(hit: dict) -> ProfileCardOut:
         mother_tongue=hit.get("mother_tongue"), city=hit.get("city"), state=hit.get("state"),
         highest_education=hit.get("highest_education"), occupation=hit.get("occupation"),
         marital_status=hit.get("marital_status"), primary_photo=hit.get("primary_photo"),
-        photo_privacy=hit.get("photo_privacy") or "all_members",
+        photo_privacy=hit.get("photo_privacy") or "all_members", is_verified=bool(hit.get("is_verified")),
     )
 
 
@@ -91,29 +91,19 @@ def create_or_update_profile(db: Session, user_id, payload: dict, existing: Opti
 def save_photo(profile: Profile, file: UploadFile, content: bytes) -> str:
     if len(content) > settings.UPLOAD_MAX_BYTES:
         raise ProfileError(f"Photo exceeds the {settings.UPLOAD_MAX_BYTES // (1024*1024)}MB limit.")
-    ext = os.path.splitext(file.filename or "")[1].lower()
-    if ext not in (".jpg", ".jpeg", ".png", ".webp"):
+    ext = (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
+    if f".{ext}" not in (".jpg", ".jpeg", ".png", ".webp"):
         raise ProfileError("Only JPG, PNG, or WEBP photos are allowed.")
 
-    profile_dir = os.path.join(settings.UPLOADS_DIR, str(profile.id))
-    os.makedirs(profile_dir, exist_ok=True)
-    filename = f"{uuid.uuid4().hex}{ext}"
-    path = os.path.join(profile_dir, filename)
-
-    with open(path, "wb") as f:
-        f.write(content)
-
-    # Re-encode through Pillow: rejects anything that isn't actually a
-    # valid image (a renamed non-image file won't decode) and strips
-    # EXIF/metadata a photo might carry.
+    # Validate in-memory before it ever touches storage: rejects anything
+    # that isn't actually a valid image (a renamed non-image file won't
+    # decode), regardless of whether storage ends up being local disk or S3.
     try:
-        img = Image.open(path)
-        img.verify()
+        Image.open(io.BytesIO(content)).verify()
     except Exception:
-        os.remove(path)
         raise ProfileError("That file isn't a valid image.")
 
-    return f"/uploads/{profile.id}/{filename}"
+    return storage_service.get_provider().save(profile.id, file.filename or "photo", content)
 
 
 def add_photo(db: Session, profile: Profile, url: str, is_primary: bool) -> Profile:
@@ -138,5 +128,6 @@ def remove_photo(db: Session, profile: Profile, url: str) -> Profile:
     profile.photos = photos
     db.commit()
     db.refresh(profile)
+    storage_service.get_provider().delete(url)
     search_service.index_profile(profile)
     return profile

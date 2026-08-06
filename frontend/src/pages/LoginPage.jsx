@@ -59,6 +59,7 @@ export default function LoginPage() {
           <div className="field-group">
             <label className="field-label">Password</label>
             <input className="field-input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <span className="field-hint"><Link to="/forgot-password">Forgot password?</Link></span>
           </div>
 
           {error && <div className="diagnostic-callout" style={{ marginBottom: "var(--space-6)" }}>{error}</div>}
