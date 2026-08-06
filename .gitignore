@@ -13,3 +13,6 @@ frontend/dist/
 .DS_Store
 Thumbs.db
 *.log
+
+# Contains real DB dumps / uploaded documents - never commit backups
+backups/
