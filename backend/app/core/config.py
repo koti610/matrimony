@@ -91,10 +91,15 @@ class Settings(BaseSettings):
     # (reuses the S3_* AWS credentials above).
     PHOTO_MODERATION_PROVIDER: str = "none"
 
-    # SIMULATED payments - see app/services/payment_service.py. No real
-    # gateway is wired in; this exists purely to gate the checkout flow
-    # shape so a real provider can be dropped in later.
-    PAYMENT_PROVIDER: str = "simulated"
+    # Payments - see app/services/payment_service.py. Falls back to a
+    # clearly-labeled simulated checkout (no real gateway, no card fields)
+    # until both Razorpay TEST keys below are set, at which point checkout
+    # switches to Razorpay's real Orders/Payments API in test mode - real
+    # hosted checkout UI, real signature verification, zero real money
+    # (test mode never touches a real card network). Get test keys free
+    # at dashboard.razorpay.com under Settings > API Keys > Test Mode.
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
 
     def insecure_defaults_in_use(self) -> list[str]:
         """Settings still sitting on their placeholder value - safe in

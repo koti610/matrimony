@@ -79,6 +79,7 @@ export const SearchAPI = {
 export const PaymentAPI = {
   plans: () => api.get("/payments/plans").then((r) => r.data),
   checkout: (planTier) => api.post("/payments/checkout", { plan_tier: planTier }).then((r) => r.data),
+  verify: (payload) => api.post("/payments/verify", payload).then((r) => r.data),
   orders: () => api.get("/payments/orders").then((r) => r.data),
 };
 

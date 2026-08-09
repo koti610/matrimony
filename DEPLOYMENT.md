@@ -75,15 +75,26 @@ There's no automatic restore path - restoring is
 Postgres + Elasticsearch service containers) and builds the frontend
 on every push once this repo has a GitHub remote.
 
-## 9. What's intentionally out of scope for now
+## 9. Payments (Razorpay TEST mode)
 
-- Payment processing: `User.is_premium` exists as a data flag, toggled
-  today via the admin panel. Wiring a real gateway (Razorpay/Stripe)
-  is a separate piece of work once a merchant account exists.
+`RAZORPAY_KEY_ID`/`RAZORPAY_KEY_SECRET` unset (default) keeps checkout
+in a simulated flow - no gateway, no card fields, instant fake success,
+clearly labeled as a demo in the UI. Set both (get free TEST keys at
+dashboard.razorpay.com > Settings > API Keys > Test Mode) and checkout
+automatically switches to Razorpay's real Orders/Payments API and their
+own hosted Checkout page - genuinely real payment flow, test mode just
+means no real card network is touched. See `backend/app/services/
+payment_service.py`.
+
+Going live for real money is then just swapping TEST keys for LIVE keys
+from the same Razorpay dashboard - no code changes. The signature
+verification in `verify_and_activate()` is the same either way.
+
+## 10. What's intentionally out of scope for now
+
 - Multi-worker rate limiting: `slowapi`'s in-memory storage only
   enforces limits per-process. Running more than one backend replica
   needs `Limiter(storage_uri="redis://...")` instead.
-- SMS/phone OTP: only email OTP is implemented. Adding SMS needs a
-  provider account (Twilio/MSG91) - the same `OTPCode` model and
-  `otp_service` already support it, just needs an `SMSProvider`
-  alongside `email_service.EmailProvider`.
+- Phone OTP is implemented (see `sms_service.py`) but defaults to a
+  console-logging stub like email; set `SMS_PROVIDER=twilio` plus
+  `TWILIO_*` for real SMS delivery.

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List
+from typing import List, Optional
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
@@ -23,10 +23,35 @@ class OrderOut(BaseModel):
     amount_inr: int
     duration_days: int
     status: str
+    gateway: str
     created_at: datetime
 
 
-class CheckoutResultOut(BaseModel):
+class CheckoutResponseOut(BaseModel):
+    """POST /payments/checkout returns one of two shapes depending on
+    whether a real gateway is configured:
+    - mode="razorpay": razorpay_* fields are set, nothing is activated
+      yet - the frontend opens Razorpay Checkout, then calls /verify.
+    - mode="simulated": order/plan_expires_at are set immediately, the
+      plan is already active - no further call needed."""
+    mode: str
+    plan_tier: str
+    amount_inr: int
+    razorpay_order_id: Optional[str] = None
+    razorpay_key_id: Optional[str] = None
+    currency: Optional[str] = None
+    order: Optional[OrderOut] = None
+    plan_expires_at: Optional[datetime] = None
+
+
+class VerifyPaymentIn(BaseModel):
+    plan_tier: str
+    razorpay_order_id: str
+    razorpay_payment_id: str
+    razorpay_signature: str
+
+
+class VerifyPaymentOut(BaseModel):
     order: OrderOut
     plan_tier: str
     plan_expires_at: datetime

@@ -8,13 +8,13 @@ from app.core.database import Base
 
 
 class Order(Base):
-    """A plan purchase. SIMULATED - see payment_service.py: there is no
-    real payment gateway wired in, this just records the "purchase" and
-    flips the user's plan_tier. Kept as a real, permanent table (not just
-    an in-memory flag flip) so the checkout flow, order history, and admin
-    view all behave like they would against a real gateway - swapping in
-    Razorpay/Stripe later only means replacing payment_service.charge(),
-    not this model or the endpoints around it."""
+    """A plan purchase. gateway="simulated" (default, when no Razorpay
+    test keys are configured - see payment_service.py) just records the
+    purchase and flips the user's plan_tier with no real money involved.
+    gateway="razorpay" means this went through Razorpay's real Orders/
+    Payments API in TEST mode - gateway_order_id/gateway_payment_id are
+    Razorpay's own IDs, kept for reconciliation, and status reflects
+    Razorpay's real payment status rather than an assumed success."""
     __tablename__ = "orders"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -22,5 +22,8 @@ class Order(Base):
     plan_tier = Column(String(20), nullable=False)  # gold | diamond | platinum
     amount_inr = Column(Integer, nullable=False)
     duration_days = Column(Integer, nullable=False)
-    status = Column(String(20), nullable=False, default="simulated_success")  # this app never charges a real card
+    status = Column(String(20), nullable=False, default="simulated_success")
+    gateway = Column(String(20), nullable=False, default="simulated")  # simulated | razorpay
+    gateway_order_id = Column(String(100), nullable=True)
+    gateway_payment_id = Column(String(100), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
