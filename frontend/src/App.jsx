@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { Routes, Route, Navigate, NavLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AuthProvider, useAuth } from "./context/AuthContext.jsx";
+import { CallProvider } from "./context/CallContext.jsx";
+import CallModal from "./components/CallModal.jsx";
 import LanguageToggle from "./components/LanguageToggle.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
@@ -13,10 +15,15 @@ import EmailVerificationBanner from "./components/EmailVerificationBanner.jsx";
 import Footer from "./components/Footer.jsx";
 import ProfileSetupPage from "./pages/ProfileSetupPage.jsx";
 import SearchPage from "./pages/SearchPage.jsx";
+import TodaysMatchesPage from "./pages/TodaysMatchesPage.jsx";
 import ProfileDetailPage from "./pages/ProfileDetailPage.jsx";
 import InterestsPage from "./pages/InterestsPage.jsx";
 import ShortlistPage from "./pages/ShortlistPage.jsx";
 import MessagesPage from "./pages/MessagesPage.jsx";
+import PremiumPage from "./pages/PremiumPage.jsx";
+import SuccessStoriesPage from "./pages/SuccessStoriesPage.jsx";
+import CommunitiesIndexPage from "./pages/CommunitiesIndexPage.jsx";
+import CommunityLandingPage from "./pages/CommunityLandingPage.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
 
 function BrandGlyph() {
@@ -46,9 +53,11 @@ function NavBar() {
       </button>
       <div className={`nav-links ${open ? "open" : ""}`} onClick={() => setOpen(false)}>
         <NavLink to="/search" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.search")}</NavLink>
+        <NavLink to="/matches" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>Matches</NavLink>
         <NavLink to="/interests" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.interests")}</NavLink>
         <NavLink to="/shortlist" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.shortlist")}</NavLink>
         <NavLink to="/messages" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.messages")}</NavLink>
+        <NavLink to="/premium" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>Premium</NavLink>
         <NavLink to="/profile/setup" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.myProfile")}</NavLink>
         {user.is_admin && <NavLink to="/admin" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.admin")}</NavLink>}
         <LanguageToggle style={{ marginLeft: "var(--space-4)" }} />
@@ -86,15 +95,21 @@ function AppInner() {
         <Route path="/forgot-password" element={user ? <Navigate to="/search" replace /> : <ForgotPasswordPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/success-stories" element={<SuccessStoriesPage />} />
+        <Route path="/communities" element={<CommunitiesIndexPage />} />
+        <Route path="/communities/:slug" element={<CommunityLandingPage />} />
         <Route path="/profile/setup" element={<Guard><ProfileSetupPage /></Guard>} />
         <Route path="/profile/:id" element={<Guard><ProfileDetailPage /></Guard>} />
         <Route path="/search" element={<Guard><SearchPage /></Guard>} />
+        <Route path="/matches" element={<Guard><TodaysMatchesPage /></Guard>} />
         <Route path="/interests" element={<Guard><InterestsPage /></Guard>} />
         <Route path="/shortlist" element={<Guard><ShortlistPage /></Guard>} />
         <Route path="/messages" element={<Guard><MessagesPage /></Guard>} />
+        <Route path="/premium" element={<Guard><PremiumPage /></Guard>} />
         <Route path="/admin" element={<Guard><AdminGuard><AdminPage /></AdminGuard></Guard>} />
         <Route path="*" element={<Navigate to={user ? "/search" : "/"} replace />} />
       </Routes>
+      {user && <CallModal />}
       <Footer />
     </div>
   );
@@ -103,7 +118,9 @@ function AppInner() {
 export default function App() {
   return (
     <AuthProvider>
-      <AppInner />
+      <CallProvider>
+        <AppInner />
+      </CallProvider>
     </AuthProvider>
   );
 }

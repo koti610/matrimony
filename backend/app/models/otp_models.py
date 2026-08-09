@@ -10,6 +10,7 @@ from app.core.database import Base
 
 class OTPPurpose(str, enum.Enum):
     VERIFY_EMAIL = "verify_email"
+    VERIFY_PHONE = "verify_phone"
     RESET_PASSWORD = "reset_password"
 
 

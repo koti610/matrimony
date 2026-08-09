@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { AdminAPI } from "../api/client.js";
 import SignupsChart from "../components/SignupsChart.jsx";
 
-const SECTIONS = ["Analytics", "Profiles", "Verifications", "Reports"];
+const SECTIONS = ["Analytics", "Profiles", "Verifications", "Reports", "Success Stories"];
 
 function StatTile({ label, value }) {
   return (
@@ -224,6 +224,70 @@ function Reports() {
   );
 }
 
+function SuccessStories() {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState({ couple_names: "", story_text: "", wedding_year: "", city: "" });
+
+  function refresh() {
+    setLoading(true);
+    AdminAPI.listSuccessStories().then(setRows).finally(() => setLoading(false));
+  }
+  useEffect(refresh, []);
+
+  async function create(e) {
+    e.preventDefault();
+    await AdminAPI.createSuccessStory(form);
+    setForm({ couple_names: "", story_text: "", wedding_year: "", city: "" });
+    refresh();
+  }
+
+  async function remove(id) {
+    await AdminAPI.deleteSuccessStory(id);
+    refresh();
+  }
+
+  return (
+    <>
+      <form onSubmit={create} className="panel panel-body-sm" style={{ marginBottom: "var(--space-7)" }}>
+        <div className="section-label">Add a real success story</div>
+        <div className="form-grid">
+          <div className="field-group">
+            <label className="field-label">Couple names</label>
+            <input className="field-input" required value={form.couple_names} onChange={(e) => setForm((f) => ({ ...f, couple_names: e.target.value }))} />
+          </div>
+          <div className="field-group">
+            <label className="field-label">City</label>
+            <input className="field-input" value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} />
+          </div>
+          <div className="field-group">
+            <label className="field-label">Wedding year</label>
+            <input className="field-input" value={form.wedding_year} onChange={(e) => setForm((f) => ({ ...f, wedding_year: e.target.value }))} />
+          </div>
+        </div>
+        <div className="field-group">
+          <label className="field-label">Story</label>
+          <textarea className="field-textarea" rows={3} required value={form.story_text} onChange={(e) => setForm((f) => ({ ...f, story_text: e.target.value }))} />
+        </div>
+        <button className="btn btn-sm btn-primary" type="submit">Publish</button>
+      </form>
+
+      {loading && <div className="empty-state">Loading…</div>}
+      <div className="stack-sm">
+        {rows.map((s) => (
+          <div key={s.id} className="panel panel-body-sm row-sm" style={{ justifyContent: "space-between" }}>
+            <div>
+              <strong>{s.couple_names}</strong> {s.is_sample && <span className="pill pill-muted">sample</span>}
+              <div className="profile-card-meta">{s.story_text}</div>
+            </div>
+            <button className="btn btn-sm btn-danger" onClick={() => remove(s.id)}>Delete</button>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export default function AdminPage() {
   const [section, setSection] = useState("Analytics");
 
@@ -239,6 +303,7 @@ export default function AdminPage() {
       {section === "Profiles" && <ProfileModeration />}
       {section === "Verifications" && <Verifications />}
       {section === "Reports" && <Reports />}
+      {section === "Success Stories" && <SuccessStories />}
     </div>
   );
 }

@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.core.security import hash_password, verify_password
 from app.models.otp_models import OTPCode, OTPPurpose
 from app.models.user_models import User
-from app.services import email_service
+from app.services import email_service, sms_service
 
 MAX_ATTEMPTS = 5
 
@@ -21,14 +21,14 @@ def _generate_code() -> str:
 
 
 def _expiry_minutes(purpose: OTPPurpose) -> int:
-    return settings.OTP_EXPIRE_MINUTES if purpose == OTPPurpose.VERIFY_EMAIL else settings.PASSWORD_RESET_EXPIRE_MINUTES
+    return settings.OTP_EXPIRE_MINUTES if purpose != OTPPurpose.RESET_PASSWORD else settings.PASSWORD_RESET_EXPIRE_MINUTES
 
 
 def issue_code(db: Session, user: User, purpose: OTPPurpose) -> None:
     """Invalidate any outstanding codes of this purpose, issue a fresh
-    one, and email it. Always emails - callers don't get to observe
-    whether the address exists, so this can't be used to enumerate
-    accounts (see routes_auth.forgot_password)."""
+    one, and send it (email or SMS depending on purpose). Always sends -
+    callers don't get to observe whether the address/number exists, so
+    this can't be used to enumerate accounts (see routes_auth.forgot_password)."""
     db.query(OTPCode).filter(
         OTPCode.user_id == user.id, OTPCode.purpose == purpose, OTPCode.used.is_(False),
     ).update({"used": True})
@@ -40,6 +40,10 @@ def issue_code(db: Session, user: User, purpose: OTPPurpose) -> None:
     )
     db.add(entry)
     db.commit()
+
+    if purpose == OTPPurpose.VERIFY_PHONE:
+        sms_service.send_sms(user.phone, f"Your Telugu Matrimony verification code is {code}. Expires in {settings.OTP_EXPIRE_MINUTES} minutes.")
+        return
 
     if purpose == OTPPurpose.VERIFY_EMAIL:
         subject = "Verify your Telugu Matrimony account"

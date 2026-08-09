@@ -78,6 +78,24 @@ class Settings(BaseSettings):
 
     SENTRY_DSN: Optional[str] = None
 
+    # Pluggable SMS - see app/services/sms_service.py.
+    # "console" (default) just logs; "twilio" sends for real once TWILIO_* are set.
+    SMS_PROVIDER: str = "console"
+    TWILIO_ACCOUNT_SID: str = ""
+    TWILIO_AUTH_TOKEN: str = ""
+    TWILIO_FROM_NUMBER: str = ""
+
+    # Pluggable content moderation - see app/services/moderation_service.py.
+    # "none" (default) approves everything except the built-in text blocklist;
+    # "rekognition" calls AWS Rekognition once AWS credentials are configured
+    # (reuses the S3_* AWS credentials above).
+    PHOTO_MODERATION_PROVIDER: str = "none"
+
+    # SIMULATED payments - see app/services/payment_service.py. No real
+    # gateway is wired in; this exists purely to gate the checkout flow
+    # shape so a real provider can be dropped in later.
+    PAYMENT_PROVIDER: str = "simulated"
+
     def insecure_defaults_in_use(self) -> list[str]:
         """Settings still sitting on their placeholder value - safe in
         development, must never be true when ENVIRONMENT=production."""

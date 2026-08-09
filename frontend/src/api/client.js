@@ -39,6 +39,9 @@ export const AuthAPI = {
   forgotPassword: (email) => api.post("/auth/password/forgot", { email }),
   getCaptcha: () => api.get("/auth/captcha").then((r) => r.data),
   resetPassword: (payload) => api.post("/auth/password/reset", payload).then((r) => r.data),
+  updatePhone: (phone) => api.put("/auth/phone", { phone }).then((r) => r.data),
+  requestPhoneOtp: () => api.post("/auth/otp/phone/request"),
+  verifyPhoneOtp: (code) => api.post("/auth/otp/phone/verify", { code }).then((r) => r.data),
 };
 
 export const ProfileAPI = {
@@ -65,10 +68,26 @@ export const ProfileAPI = {
   unblock: (profileId) => api.delete(`/profiles/${profileId}/block`),
   report: (profileId, reason, details) => api.post(`/profiles/${profileId}/report`, { reason, details }).then((r) => r.data),
   getCompatibility: (profileId) => api.get(`/profiles/${profileId}/compatibility`).then((r) => r.data),
+  boost: () => api.post("/profiles/me/boost").then((r) => r.data),
 };
 
 export const SearchAPI = {
   search: (filters) => api.post("/search/profiles", filters).then((r) => r.data),
+  recommendations: (limit = 10) => api.get("/search/recommendations", { params: { limit } }).then((r) => r.data),
+};
+
+export const PaymentAPI = {
+  plans: () => api.get("/payments/plans").then((r) => r.data),
+  checkout: (planTier) => api.post("/payments/checkout", { plan_tier: planTier }).then((r) => r.data),
+  orders: () => api.get("/payments/orders").then((r) => r.data),
+};
+
+export const CallAPI = {
+  history: () => api.get("/calls/history").then((r) => r.data),
+};
+
+export const SuccessStoryAPI = {
+  list: () => api.get("/success-stories").then((r) => r.data),
 };
 
 export const InterestAPI = {
@@ -104,6 +123,9 @@ export const AdminAPI = {
   listReports: (status) => api.get("/admin/reports", { params: { status: status || undefined } }).then((r) => r.data),
   resolveReport: (reportId, status) => api.post(`/admin/reports/${reportId}/resolve`, { status }).then((r) => r.data),
   getAnalytics: () => api.get("/admin/analytics").then((r) => r.data),
+  listSuccessStories: () => api.get("/admin/success-stories").then((r) => r.data),
+  createSuccessStory: (payload) => api.post("/admin/success-stories", payload).then((r) => r.data),
+  deleteSuccessStory: (id) => api.delete(`/admin/success-stories/${id}`),
 };
 
 export default api;

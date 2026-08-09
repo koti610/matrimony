@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ProfileAPI, errorMessage } from "../api/client.js";
+import { ProfileAPI, AuthAPI, errorMessage } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import {
   RELIGIONS, MARITAL_STATUSES, PHYSICAL_STATUSES, FAMILY_TYPES, FAMILY_STATUSES,
@@ -80,9 +80,104 @@ function MultiTagField({ label, values, onChange, placeholder }) {
   );
 }
 
+function PhoneVerification() {
+  const { user, refreshUser } = useAuth();
+  const [phone, setPhone] = useState(user?.phone || "");
+  const [otpSent, setOtpSent] = useState(false);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  async function savePhone() {
+    setBusy(true);
+    setMsg("");
+    try {
+      await AuthAPI.updatePhone(phone);
+      await refreshUser();
+      setOtpSent(false);
+    } catch (err) {
+      setMsg(errorMessage(err, "Could not save phone number."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendOtp() {
+    setBusy(true);
+    setMsg("");
+    try {
+      await AuthAPI.requestPhoneOtp();
+      setOtpSent(true);
+    } catch (err) {
+      setMsg(errorMessage(err, "Could not send code."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verify() {
+    setBusy(true);
+    setMsg("");
+    try {
+      await AuthAPI.verifyPhoneOtp(code);
+      await refreshUser();
+      setOtpSent(false);
+      setCode("");
+    } catch (err) {
+      setMsg(errorMessage(err, "Incorrect code."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (user?.phone_verified) {
+    return (
+      <div className="panel panel-body-sm" style={{ marginBottom: "var(--space-6)" }}>
+        <span className="pill pill-success">✓ Phone verified</span> <span className="field-hint">{user.phone}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="panel panel-body-sm" style={{ marginBottom: "var(--space-6)" }}>
+      <div className="section-label" style={{ marginBottom: "var(--space-2)" }}>Phone verification</div>
+      <div className="row-sm" style={{ flexWrap: "wrap" }}>
+        <input className="field-input" style={{ maxWidth: 200 }} placeholder="+91XXXXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        {phone !== user?.phone && <button className="btn btn-sm" disabled={busy || !phone} onClick={savePhone}>Save number</button>}
+        {phone && phone === user?.phone && !otpSent && <button className="btn btn-sm btn-primary" disabled={busy} onClick={sendOtp}>Send code</button>}
+      </div>
+      {otpSent && (
+        <div className="row-sm" style={{ marginTop: "var(--space-3)" }}>
+          <input className="field-input" style={{ maxWidth: 140 }} maxLength={6} placeholder="6-digit code" value={code} onChange={(e) => setCode(e.target.value)} />
+          <button className="btn btn-sm btn-primary" disabled={busy || code.length !== 6} onClick={verify}>Verify</button>
+        </div>
+      )}
+      {msg && <div className="field-hint" style={{ marginTop: "var(--space-2)" }}>{msg}</div>}
+    </div>
+  );
+}
+
+function ReferralPanel({ user }) {
+  const [copied, setCopied] = useState(false);
+  if (!user?.referral_code) return null;
+  const link = `${window.location.origin}/register?ref=${user.referral_code}`;
+  return (
+    <div className="panel panel-body-sm" style={{ marginBottom: "var(--space-6)" }}>
+      <div className="section-label" style={{ marginBottom: "var(--space-2)" }}>Invite friends</div>
+      <div className="field-hint">Share your link - when someone you refer gets their profile approved, you get 7 days of Gold free.</div>
+      <div className="row-sm" style={{ marginTop: "var(--space-3)" }}>
+        <input className="field-input" style={{ flex: 1 }} readOnly value={link} onClick={(e) => e.target.select()} />
+        <button className="btn btn-sm" onClick={() => { navigator.clipboard?.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>
+          {copied ? "Copied!" : "Copy"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function ProfileSetupPage() {
   const { t } = useTranslation();
-  const { refreshUser } = useAuth();
+  const { user, refreshUser } = useAuth();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState(emptyForm);
@@ -204,6 +299,9 @@ export default function ProfileSetupPage() {
         </div>
       )}
 
+      <PhoneVerification />
+      <ReferralPanel user={user} />
+
       {viewers && (
         <div className="panel panel-body-sm" style={{ marginBottom: "var(--space-6)" }}>
           <div className="section-label" style={{ marginBottom: "var(--space-2)" }}>Profile views</div>
@@ -320,6 +418,14 @@ export default function ProfileSetupPage() {
                 <SelectField label="Who can see my photos" value={form.photo_privacy} onChange={set("photo_privacy")} options={[
                   { value: "all_members", label: "All members" }, { value: "connections_only", label: "Only accepted connections" },
                 ]} />
+                <SelectField label="Who can see my phone number" value={form.contact_visible} onChange={set("contact_visible")} options={[
+                  { value: "all_members", label: "All members" }, { value: "connections_only", label: "Only accepted connections" },
+                  { value: "premium_only", label: "Only premium members" },
+                ]} />
+                <div className="checkbox-row" style={{ marginTop: "var(--space-3)" }}>
+                  <input id="is-hidden" type="checkbox" checked={!!form.is_hidden} onChange={(e) => set("is_hidden")(e.target.checked)} />
+                  <label htmlFor="is-hidden">Pause my profile - hide me from search entirely</label>
+                </div>
                 <div className="row-sm" style={{ flexWrap: "wrap" }}>
                   {(form.photos || []).map((p) => (
                     <div key={p.url} style={{ position: "relative" }}>

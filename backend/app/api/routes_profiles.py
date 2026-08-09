@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Query
 from sqlalchemy.orm import Session
@@ -9,7 +10,10 @@ from app.models.profile_models import Profile, ProfileStatus
 from app.schemas.profile_schemas import ProfileCreate, ProfileUpdate, ProfileOut
 from app.schemas.safety_schemas import BlockOut, ReportIn, ReportOut
 from app.schemas.engagement_schemas import ViewersSummaryOut, ViewerOut, CompatibilityOut
-from app.services import profile_service, interest_service, safety_service, engagement_service, horoscope_service
+from app.services import (
+    profile_service, interest_service, safety_service, engagement_service, horoscope_service,
+    search_service, match_service,
+)
 from app.services.profile_service import ProfileError
 from app.services.safety_service import SafetyError
 from app.services.horoscope_service import HoroscopeError
@@ -125,13 +129,29 @@ def view_profile(profile_id: str, user: User = Depends(get_current_user), db: Se
         engagement_service.record_view(db, user.profile.id, profile.id)
 
     out = profile_service.to_out(profile)
-    if not is_owner and profile.photo_privacy == "connections_only":
-        viewer_profile_id = user.profile.id if user.profile else None
-        connected = viewer_profile_id and interest_service.are_connected(db, viewer_profile_id, profile.id)
-        if not connected:
-            out.photos = []
+    viewer_profile_id = user.profile.id if user.profile else None
+    connected = bool(viewer_profile_id) and interest_service.are_connected(db, viewer_profile_id, profile.id)
+
+    if not is_owner and profile.photo_privacy == "connections_only" and not connected:
+        out.photos = []
     if not is_owner and not user.is_admin:
         out.verification_document_url = None
+
+    if is_owner:
+        out.revealed_phone = profile.user.phone if profile.user else None
+    elif profile.user and profile.user.phone:
+        can_reveal = (
+            profile.contact_visible == "all_members"
+            or (profile.contact_visible == "connections_only" and connected)
+            or (profile.contact_visible == "premium_only" and user.is_premium)
+        )
+        out.revealed_phone = profile.user.phone if can_reveal else None
+
+    if not is_owner and user.profile:
+        try:
+            out.compatibility_percentage = match_service.composite_score(user.profile, profile)
+        except Exception:
+            pass
     return out
 
 
@@ -169,7 +189,25 @@ def compatibility(profile_id: str, user: User = Depends(get_current_user), db: S
     if other is None:
         raise HTTPException(404, "Profile not found.")
     try:
-        result = horoscope_service.compute_compatibility(profile.star_nakshatra, other.star_nakshatra, profile.dosham, other.dosham)
+        result = horoscope_service.compute_compatibility(
+            profile.star_nakshatra, other.star_nakshatra, profile.dosham, other.dosham,
+            profile.raasi_moon_sign, other.raasi_moon_sign,
+        )
     except HoroscopeError as exc:
         raise HTTPException(422, str(exc))
     return CompatibilityOut(**result)
+
+
+@router.post("/me/boost", response_model=ProfileOut)
+def boost_profile(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Spotlight the profile in search for a period tied to the member's
+    plan tier - a Diamond/Platinum perk, not a separate purchase."""
+    profile = _require_profile(user)
+    boost_days = {"diamond": 7, "platinum": 30}.get(user.plan_tier)
+    if boost_days is None:
+        raise HTTPException(402, "Profile boost is a Diamond or Platinum plan perk.")
+    profile.boost_until = datetime.utcnow() + timedelta(days=boost_days)
+    db.commit()
+    db.refresh(profile)
+    search_service.index_profile(profile)
+    return profile_service.to_out(profile)

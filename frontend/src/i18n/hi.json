@@ -1,0 +1,33 @@
+{
+  "brand": { "name": "Telugu Matrimony", "tagline": "अपना जीवनसाथी खोजें" },
+  "nav": {
+    "search": "खोजें", "interests": "रुचियाँ", "shortlist": "शॉर्टलिस्ट", "messages": "संदेश",
+    "myProfile": "मेरी प्रोफ़ाइल", "admin": "एडमिन", "signOut": "साइन आउट"
+  },
+  "home": {
+    "headline": "अपना सही जीवनसाथी खोजें",
+    "subheadline": "समुदाय, पेशे और शहर के अनुसार खोजें — शामिल होना मुफ़्त है।",
+    "createProfile": "अपनी मुफ़्त प्रोफ़ाइल बनाएं", "signIn": "साइन इन करें",
+    "badgeVerified": "सत्यापित प्रोफ़ाइलें", "badgeFree": "शामिल होना मुफ़्त",
+    "badgePrivacy": "गोपनीयता सुरक्षित", "badgeTrusted": "विश्वसनीय", "badgeTrustedSub": "तेलुगु परिवारों का भरोसा",
+    "howItWorks": "यह कैसे काम करता है",
+    "step1Title": "अपनी मुफ़्त प्रोफ़ाइल बनाएं", "step1Body": "हमें अपने बारे में, अपने परिवार के बारे में और आप क्या ढूंढ रहे हैं, बताएं।",
+    "step2Title": "खोजें और शॉर्टलिस्ट करें", "step2Body": "समुदाय, शहर और अन्य आधार पर सत्यापित प्रोफ़ाइलें देखें।",
+    "step3Title": "जुड़ें और संदेश भेजें", "step3Body": "रुचि भेजें, स्वीकार होने पर एक-दूसरे को सीधे संदेश भेजें।"
+  },
+  "auth": {
+    "welcomeBack": "वापसी पर स्वागत है", "email": "ईमेल", "password": "पासवर्ड",
+    "forgotPassword": "पासवर्ड भूल गए?", "signIn": "साइन इन करें", "signingIn": "साइन इन हो रहा है…",
+    "newHere": "नए हैं?", "createFreeProfile": "मुफ़्त प्रोफ़ाइल बनाएं",
+    "createAccount": "खाता बनाएं", "creatingAccount": "खाता बनाया जा रहा है…",
+    "alreadyHaveAccount": "पहले से खाता है?", "phoneOptional": "फ़ोन (वैकल्पिक)",
+    "acceptTerms": "मैं सेवा की शर्तों और गोपनीयता नीति से सहमत हूं।",
+    "resetPassword": "अपना पासवर्ड रीसेट करें", "backToSignIn": "साइन इन पर वापस जाएं"
+  },
+  "footer": { "terms": "सेवा की शर्तें", "privacy": "गोपनीयता नीति", "rights": "सर्वाधिकार सुरक्षित।" },
+  "pages": {
+    "findYourMatch": "अपना जोड़ी खोजें", "interests": "रुचियाँ", "myShortlist": "मेरी शॉर्टलिस्ट",
+    "messages": "संदेश", "myProfile": "मेरी प्रोफ़ाइल", "admin": "एडमिन"
+  },
+  "common": { "save": "सेव करें", "cancel": "रद्द करें", "loading": "लोड हो रहा है…", "previous": "पिछला", "next": "अगला" }
+}

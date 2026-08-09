@@ -50,6 +50,8 @@ _INDEX_MAPPING = {
             "photo_privacy": {"type": "keyword", "index": False},
             "status": {"type": "keyword"},
             "is_verified": {"type": "boolean"},
+            "is_boosted": {"type": "boolean"},
+            "is_hidden": {"type": "boolean"},
             "created_at": {"type": "date"},
         }
     }
@@ -113,6 +115,8 @@ def index_profile(profile) -> None:
         "photo_privacy": profile.photo_privacy,
         "status": profile.status.value if hasattr(profile.status, "value") else profile.status,
         "is_verified": bool(profile.is_verified),
+        "is_boosted": bool(profile.boost_until and profile.boost_until > datetime.utcnow()),
+        "is_hidden": bool(profile.is_hidden),
         "created_at": (profile.created_at or datetime.utcnow()).isoformat(),
     }
     try:
@@ -143,6 +147,7 @@ def search_profiles(filters, searcher_gender: str, exclude_profile_id=None, excl
     filter_clauses = [
         {"term": {"status": "approved"}},
         {"term": {"gender": opposite}},
+        {"term": {"is_hidden": False}},
     ]
 
     if filters.q:
@@ -196,9 +201,12 @@ def search_profiles(filters, searcher_gender: str, exclude_profile_id=None, excl
     if must:
         query["bool"]["must"] = must
 
-    # Verified profiles surface first within a sort tier - the same
-    # "verified members rank higher" pattern real matrimony sites use.
-    sort = ["_score", {"is_verified": "desc"}] if filters.q else [{"is_verified": "desc"}, {"created_at": "desc"}]
+    # Boosted (paid spotlight) profiles rank first, then verified profiles,
+    # then relevance/recency - the same tiering real matrimony sites use.
+    sort = (
+        ["_score", {"is_boosted": "desc"}, {"is_verified": "desc"}] if filters.q
+        else [{"is_boosted": "desc"}, {"is_verified": "desc"}, {"created_at": "desc"}]
+    )
     frm = max(0, (filters.page - 1) * filters.page_size)
 
     resp = get_client().search(

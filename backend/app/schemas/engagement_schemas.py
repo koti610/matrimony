@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Dict, List, Optional
 from pydantic import BaseModel
 
 from app.schemas.profile_schemas import ProfileCardOut
@@ -17,9 +17,10 @@ class ViewersSummaryOut(BaseModel):
 
 
 class CompatibilityOut(BaseModel):
-    score: int
+    score: float
     max_score: int
     percentage: int
+    factors: Dict[str, Optional[float]]
     gana_a: str
     gana_b: str
     gana_points: int

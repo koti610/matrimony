@@ -11,7 +11,7 @@ from app.core.security import hash_password, verify_password, create_access_toke
 from app.models.otp_models import OTPPurpose
 from app.models.user_models import User
 from app.schemas.auth_schemas import (
-    RegisterIn, LoginIn, TokenOut, UserOut, OTPVerifyIn, ForgotPasswordIn, ResetPasswordIn,
+    RegisterIn, LoginIn, TokenOut, UserOut, OTPVerifyIn, ForgotPasswordIn, ResetPasswordIn, UpdatePhoneIn,
 )
 from app.services import otp_service, captcha_service
 from app.services.otp_service import OTPError
@@ -22,7 +22,9 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 def _user_out(user: User) -> UserOut:
     return UserOut(
         id=user.id, email=user.email, phone=user.phone, is_admin=user.is_admin,
-        has_profile=user.profile is not None, email_verified=user.email_verified, is_premium=user.is_premium,
+        has_profile=user.profile is not None, email_verified=user.email_verified,
+        phone_verified=user.phone_verified, is_premium=user.is_premium, plan_tier=user.plan_tier,
+        plan_expires_at=user.plan_expires_at, referral_code=user.referral_code,
     )
 
 
@@ -41,9 +43,13 @@ def register(request: Request, payload: RegisterIn, db: Session = Depends(get_db
     if payload.phone and db.query(User).filter(User.phone == payload.phone).first():
         raise HTTPException(409, "An account with this phone number already exists.")
 
+    referrer = None
+    if payload.referral_code:
+        referrer = db.query(User).filter(User.referral_code == payload.referral_code.strip().upper()).first()
+
     user = User(
         email=payload.email, phone=payload.phone, password_hash=hash_password(payload.password),
-        terms_accepted_at=datetime.utcnow(),
+        terms_accepted_at=datetime.utcnow(), referred_by_user_id=referrer.id if referrer else None,
     )
     db.add(user)
     db.commit()
@@ -85,6 +91,39 @@ def verify_email_otp(payload: OTPVerifyIn, user: User = Depends(get_current_user
     except OTPError as exc:
         raise HTTPException(422, str(exc))
     user.email_verified = True
+    db.commit()
+    db.refresh(user)
+    return _user_out(user)
+
+
+@router.put("/phone", response_model=UserOut)
+def update_phone(payload: UpdatePhoneIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if db.query(User).filter(User.phone == payload.phone, User.id != user.id).first():
+        raise HTTPException(409, "That phone number is already in use.")
+    user.phone = payload.phone
+    user.phone_verified = False
+    db.commit()
+    db.refresh(user)
+    return _user_out(user)
+
+
+@router.post("/otp/phone/request", status_code=204)
+@limiter.limit(settings.RATE_LIMIT_OTP)
+def request_phone_otp(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not user.phone:
+        raise HTTPException(422, "Add a phone number first.")
+    if user.phone_verified:
+        raise HTTPException(400, "Phone is already verified.")
+    otp_service.issue_code(db, user, OTPPurpose.VERIFY_PHONE)
+
+
+@router.post("/otp/phone/verify", response_model=UserOut)
+def verify_phone_otp(payload: OTPVerifyIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    try:
+        otp_service.verify_code(db, user, OTPPurpose.VERIFY_PHONE, payload.code)
+    except OTPError as exc:
+        raise HTTPException(422, str(exc))
+    user.phone_verified = True
     db.commit()
     db.refresh(user)
     return _user_out(user)

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ProfileAPI, InterestAPI, ShortlistAPI, MessageAPI, errorMessage } from "../api/client.js";
 import VerifiedBadge from "../components/VerifiedBadge.jsx";
+import { useCall } from "../context/CallContext.jsx";
 
 const REPORT_REASONS = [
   ["fake_profile", "Fake profile"], ["inappropriate_content", "Inappropriate content"],
@@ -30,6 +31,7 @@ function Section({ title, children }) {
 export default function ProfileDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { startCall } = useCall();
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
   const [actionMsg, setActionMsg] = useState("");
@@ -117,17 +119,21 @@ export default function ProfileDetailPage() {
           <div className="row-sm" style={{ gap: 10 }}>
             <h1 style={{ fontSize: "var(--text-xl)" }}>{profile.full_name}{profile.age ? `, ${profile.age}` : ""}</h1>
             {profile.is_verified && <VerifiedBadge />}
+            {profile.compatibility_percentage != null && <span className="pill pill-gold">{profile.compatibility_percentage}% match</span>}
           </div>
           <div style={{ color: "var(--ink-500)", marginTop: "var(--space-2)" }}>
             {[profile.height_cm && `${profile.height_cm} cm`, profile.religion, profile.caste, profile.mother_tongue].filter(Boolean).join(" · ")}
           </div>
           <div style={{ color: "var(--ink-500)" }}>{[profile.city, profile.state, profile.country].filter(Boolean).join(", ")}</div>
           <div style={{ color: "var(--ink-500)" }}>{[profile.highest_education, profile.occupation].filter(Boolean).join(" · ")}</div>
+          {profile.revealed_phone && <div style={{ color: "var(--ink-900)", fontWeight: 700, marginTop: "var(--space-2)" }}>📞 {profile.revealed_phone}</div>}
           {profile.about_me && <p style={{ marginTop: "var(--space-5)" }}>{profile.about_me}</p>}
 
           <div className="row-sm" style={{ marginTop: "var(--space-7)", flexWrap: "wrap" }}>
             <button className="btn btn-primary" onClick={sendInterest}>Send Interest</button>
             <button className="btn btn-gold" onClick={shortlist}>★ Shortlist</button>
+            <button className="btn" onClick={() => startCall(id, "video")}>🎥 Video call</button>
+            <button className="btn" onClick={() => startCall(id, "audio")}>📞 Audio call</button>
             {!blocked && <button className="btn btn-sm" onClick={blockProfile}>Block</button>}
             <button className="btn btn-sm" onClick={() => setReportOpen((v) => !v)}>Report</button>
           </div>
@@ -201,8 +207,14 @@ export default function ProfileDetailPage() {
             </div>
             <strong style={{ color: "var(--maroon-900)" }}>{compatibility.score} / {compatibility.max_score}</strong>
           </div>
-          <Row label="Gana match" value={`${compatibility.gana_a} · ${compatibility.gana_b} (${compatibility.gana_points} pts)`} />
-          <Row label="Nadi" value={compatibility.nadi_dosha ? `Same Nadi - dosha (${compatibility.nadi_points} pts)` : `Different Nadi (${compatibility.nadi_points} pts)`} />
+          <Row label="Varna (1)" value={compatibility.factors.varna} />
+          <Row label="Vashya (2)" value={compatibility.factors.vashya} />
+          <Row label="Tara (3)" value={compatibility.factors.tara} />
+          <Row label="Yoni (4)" value={compatibility.factors.yoni} />
+          <Row label="Graha Maitri (5)" value={compatibility.factors.graha_maitri} />
+          <Row label="Gana match" value={`${compatibility.gana_a} · ${compatibility.gana_b} (${compatibility.gana_points}/6)`} />
+          <Row label="Bhakoot (7)" value={compatibility.factors.bhakoot} />
+          <Row label="Nadi" value={compatibility.nadi_dosha ? `Same Nadi - dosha (${compatibility.nadi_points}/8)` : `Different Nadi (${compatibility.nadi_points}/8)`} />
           {compatibility.manglik_mismatch && <Row label="Manglik" value="Mismatch - one profile is Manglik, the other isn't" />}
           <div className="field-hint" style={{ marginTop: "var(--space-4)" }}>{compatibility.note}</div>
         </Section>

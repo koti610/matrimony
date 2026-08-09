@@ -1,5 +1,5 @@
 import io
-from datetime import date
+from datetime import date, datetime
 from typing import Optional
 
 from fastapi import UploadFile
@@ -10,11 +10,16 @@ from app.core.config import settings
 from app.core.text_utils import normalize_free_text
 from app.models.profile_models import Profile, ProfileStatus
 from app.schemas.profile_schemas import ProfileCardOut, ProfileOut
-from app.services import search_service, storage_service
+from app.services import search_service, storage_service, moderation_service
+from app.services.moderation_service import ModerationError
 
 
 class ProfileError(Exception):
     pass
+
+
+def _is_boosted(profile: Profile) -> bool:
+    return bool(profile.boost_until and profile.boost_until > datetime.utcnow())
 
 
 _NORMALIZED_TEXT_FIELDS = ("city", "caste", "sub_caste")
@@ -34,6 +39,7 @@ def to_out(profile: Profile) -> ProfileOut:
     out = ProfileOut.model_validate(profile, from_attributes=True)
     out.age = compute_age(profile.date_of_birth)
     out.is_premium = bool(profile.user and profile.user.is_premium)
+    out.is_boosted = _is_boosted(profile)
     return out
 
 
@@ -51,7 +57,7 @@ def to_card(profile: Profile) -> ProfileCardOut:
         mother_tongue=profile.mother_tongue, city=profile.city, state=profile.state,
         highest_education=profile.highest_education, occupation=profile.occupation,
         marital_status=profile.marital_status, primary_photo=primary_photo_url(profile),
-        photo_privacy=profile.photo_privacy, is_verified=bool(profile.is_verified),
+        photo_privacy=profile.photo_privacy, is_verified=bool(profile.is_verified), is_boosted=_is_boosted(profile),
     )
 
 
@@ -63,6 +69,7 @@ def card_from_es_hit(hit: dict) -> ProfileCardOut:
         highest_education=hit.get("highest_education"), occupation=hit.get("occupation"),
         marital_status=hit.get("marital_status"), primary_photo=hit.get("primary_photo"),
         photo_privacy=hit.get("photo_privacy") or "all_members", is_verified=bool(hit.get("is_verified")),
+        is_boosted=bool(hit.get("is_boosted")),
     )
 
 
@@ -74,6 +81,10 @@ def get_profile_or_404(db: Session, profile_id) -> Profile:
 
 
 def create_or_update_profile(db: Session, user_id, payload: dict, existing: Optional[Profile]) -> Profile:
+    try:
+        moderation_service.check_text(payload.get("about_me"))
+    except ModerationError as exc:
+        raise ProfileError(str(exc))
     for field in _NORMALIZED_TEXT_FIELDS:
         if field in payload:
             payload[field] = normalize_free_text(payload[field])
@@ -109,6 +120,11 @@ def save_photo(profile: Profile, file: UploadFile, content: bytes) -> str:
         Image.open(io.BytesIO(content)).verify()
     except Exception:
         raise ProfileError("That file isn't a valid image.")
+
+    try:
+        moderation_service.check_photo(content)
+    except ModerationError as exc:
+        raise ProfileError(str(exc))
 
     return storage_service.get_provider().save(profile.id, file.filename or "photo", content)
 

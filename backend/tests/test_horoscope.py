@@ -43,5 +43,18 @@ def test_compatibility_endpoint(client, unique_email):
     resp = client.get(f"/api/profiles/{b_profile['id']}/compatibility", headers={"Authorization": f"Bearer {a_token}"})
     assert resp.status_code == 200
     body = resp.json()
-    assert body["max_score"] == 14
-    assert 0 <= body["score"] <= 14
+    assert body["max_score"] == 21  # no raasi on either profile - only the 4 nakshatra-derived factors apply
+    assert 0 <= body["score"] <= 21
+
+
+def test_full_36_point_score_with_rashi():
+    result = horoscope_service.compute_compatibility("Ashwini", "Bharani", None, None, "Mesha", "Vrishabha")
+    assert result["max_score"] == 36
+    assert result["factors"]["varna"] is not None
+    assert result["factors"]["bhakoot"] is not None
+
+
+def test_bhakoot_dosha_pair():
+    # Mesha(1) and Vrischika(8): count 8 and 6 -> the 6-8 dosha pair
+    result = horoscope_service.compute_compatibility("Ashwini", "Bharani", None, None, "Mesha", "Vrischika")
+    assert result["factors"]["bhakoot"] == 0

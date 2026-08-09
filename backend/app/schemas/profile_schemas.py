@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.core.choices import (
-    DOSHAM_OPTIONS, EMPLOYED_IN, FAMILY_STATUSES, FAMILY_TYPES, INDIAN_STATES,
+    CONTACT_VISIBILITY, DOSHAM_OPTIONS, EMPLOYED_IN, FAMILY_STATUSES, FAMILY_TYPES, INDIAN_STATES,
     MARITAL_STATUSES, MOTHER_TONGUES, PHYSICAL_STATUSES, PROFILE_CREATED_BY, RELIGIONS,
 )
 from app.models.profile_models import Gender, ProfileStatus
@@ -71,6 +71,8 @@ class ProfileBase(BaseModel):
     pref_location: Optional[str] = None
 
     photo_privacy: Optional[str] = "all_members"
+    contact_visible: Optional[str] = "connections_only"
+    is_hidden: Optional[bool] = False
 
     @field_validator("date_of_birth")
     @classmethod
@@ -109,6 +111,7 @@ class ProfileCreate(ProfileBase):
     _v_profile_created_by = _choice_validator("profile_created_by", PROFILE_CREATED_BY)
     _v_mother_tongue = _choice_validator("mother_tongue", MOTHER_TONGUES)
     _v_state = _choice_validator("state", INDIAN_STATES)
+    _v_contact_visible = _choice_validator("contact_visible", CONTACT_VISIBILITY)
 
 
 class ProfileUpdate(ProfileCreate):
@@ -128,6 +131,9 @@ class ProfileOut(ProfileBase):
     verification_document_url: Optional[str] = None
     created_at: datetime
     age: Optional[int] = None  # computed - see profile_service.to_out
+    is_boosted: bool = False  # computed - see profile_service.to_out
+    revealed_phone: Optional[str] = None  # computed per-viewer - see routes_profiles.view_profile
+    compatibility_percentage: Optional[int] = None  # computed - see match_service.composite_score
 
 
 class ProfileCardOut(BaseModel):
@@ -148,6 +154,8 @@ class ProfileCardOut(BaseModel):
     primary_photo: Optional[str] = None
     photo_privacy: Optional[str] = "all_members"
     is_verified: bool = False
+    is_boosted: bool = False
+    compatibility_percentage: Optional[int] = None
 
 
 class SearchFiltersIn(BaseModel):

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import decode_access_token
 from app.models.user_models import User
+from app.services import payment_service
 
 
 def get_current_user(authorization: str = Header(default=""), db: Session = Depends(get_db)) -> User:
@@ -18,6 +19,13 @@ def get_current_user(authorization: str = Header(default=""), db: Session = Depe
     user = db.get(User, payload.get("sub"))
     if user is None or not user.is_active:
         raise HTTPException(401, "Invalid or expired session.")
+
+    before = user.plan_tier
+    payment_service.apply_plan_expiry(user)
+    if user.plan_tier != before:
+        db.commit()
+        db.refresh(user)
+
     return user
 
 

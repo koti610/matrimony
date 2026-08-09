@@ -15,6 +15,7 @@ from app.models.user_models import User
 from app.services import search_service
 from app.api import (
     routes_auth, routes_profiles, routes_search, routes_interests, routes_messages, routes_admin,
+    routes_payments, routes_calls, routes_content,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -98,6 +99,11 @@ app.include_router(routes_interests.router)
 app.include_router(routes_interests.shortlist_router)
 app.include_router(routes_messages.router)
 app.include_router(routes_admin.router)
+app.include_router(routes_payments.router)
+app.include_router(routes_calls.router)
+app.include_router(routes_calls.ws_router)
+app.include_router(routes_content.router)
+app.include_router(routes_content.admin_router)
 
 
 @app.get("/api/health")

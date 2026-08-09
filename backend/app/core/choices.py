@@ -42,3 +42,16 @@ INDIAN_STATES = [
     "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir", "Ladakh",
     "Lakshadweep", "Puducherry", "Other / Outside India",
 ]
+
+# SIMULATED billing - see app/services/payment_service.py. Prices are
+# illustrative demo values, not a real price list.
+PLAN_TIERS = {
+    "gold": {"label": "Gold", "amount_inr": 999, "duration_days": 30,
+              "perks": ["Unlimited daily interests", "See who viewed your profile", "Contact details of connections"]},
+    "diamond": {"label": "Diamond", "amount_inr": 2499, "duration_days": 90,
+                 "perks": ["Everything in Gold", "Profile boost (7 days)", "Priority support"]},
+    "platinum": {"label": "Platinum", "amount_inr": 4999, "duration_days": 180,
+                  "perks": ["Everything in Diamond", "Profile boost (30 days)", "Dedicated relationship manager"]},
+}
+
+CONTACT_VISIBILITY = ["all_members", "connections_only", "premium_only"]

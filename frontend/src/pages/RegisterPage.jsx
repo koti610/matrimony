@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../context/AuthContext.jsx";
 import { AuthAPI, errorMessage } from "../api/client.js";
@@ -8,6 +8,8 @@ export default function RegisterPage() {
   const { t } = useTranslation();
   const { register } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const referralCode = searchParams.get("ref") || "";
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -30,7 +32,7 @@ export default function RegisterPage() {
     try {
       await register({
         email, password, phone: phone || undefined, accepted_terms: acceptedTerms,
-        captcha_token: captcha?.token, captcha_answer: captchaAnswer,
+        captcha_token: captcha?.token, captcha_answer: captchaAnswer, referral_code: referralCode || undefined,
       });
       navigate("/profile/setup");
     } catch (err) {
@@ -52,6 +54,7 @@ export default function RegisterPage() {
         <div style={{ textAlign: "center", marginBottom: "var(--space-8)" }}>
           <div className="eyebrow">{t("brand.name")}</div>
           <h1 style={{ fontSize: "var(--text-xl)", marginTop: "var(--space-2)" }}>{t("home.createProfile")}</h1>
+          {referralCode && <div className="field-hint" style={{ marginTop: "var(--space-2)" }}>Invited by a friend (code {referralCode})</div>}
         </div>
 
         <div className="field-group">

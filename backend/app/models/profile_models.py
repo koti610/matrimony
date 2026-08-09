@@ -95,6 +95,11 @@ class Profile(Base):
     photos = Column(JSONB, nullable=False, default=list)  # list[{"url", "is_primary"}]
     photo_privacy = Column(String(20), nullable=False, default="all_members")  # all_members | connections_only
 
+    # --- Privacy & visibility ---
+    contact_visible = Column(String(20), nullable=False, default="connections_only")  # all_members | connections_only | premium_only
+    is_hidden = Column(Boolean, nullable=False, default=False)  # "pause my profile" - excluded from search entirely
+    boost_until = Column(DateTime, nullable=True)  # paid spotlight - profile ranks above non-boosted in search while set
+
     status = Column(Enum(ProfileStatus, values_callable=lambda o: [e.value for e in o]), nullable=False, default=ProfileStatus.PENDING)
     rejection_reason = Column(String(300), nullable=True)
 

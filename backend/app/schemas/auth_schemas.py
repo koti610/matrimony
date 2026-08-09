@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Optional
 from uuid import UUID
 from pydantic import BaseModel, EmailStr, field_validator
@@ -10,6 +11,7 @@ class RegisterIn(BaseModel):
     accepted_terms: bool
     captcha_token: str
     captcha_answer: str
+    referral_code: Optional[str] = None
 
     @field_validator("password")
     @classmethod
@@ -38,11 +40,19 @@ class UserOut(BaseModel):
     is_admin: bool
     has_profile: bool = False
     email_verified: bool = False
+    phone_verified: bool = False
     is_premium: bool = False
+    plan_tier: str = "free"
+    plan_expires_at: Optional[datetime] = None
+    referral_code: str = ""
 
 
 class OTPVerifyIn(BaseModel):
     code: str
+
+
+class UpdatePhoneIn(BaseModel):
+    phone: str
 
 
 class ForgotPasswordIn(BaseModel):

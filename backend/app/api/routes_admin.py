@@ -10,7 +10,7 @@ from app.models.safety_models import ReportStatus
 from app.schemas.profile_schemas import ProfileOut, AdminModerateIn
 from app.schemas.safety_schemas import ReportOut, ReportResolveIn
 from app.schemas.analytics_schemas import AnalyticsOut
-from app.services import profile_service, search_service, safety_service, analytics_service
+from app.services import profile_service, search_service, safety_service, analytics_service, referral_service
 from app.services.safety_service import SafetyError
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -35,11 +35,16 @@ def moderate_profile(profile_id: str, payload: AdminModerateIn, db: Session = De
     profile = db.get(Profile, profile_id)
     if profile is None:
         raise HTTPException(404, "Profile not found.")
+    was_approved_before = profile.status == ProfileStatus.APPROVED
     profile.status = payload.status
     profile.rejection_reason = payload.rejection_reason if payload.status == ProfileStatus.REJECTED else None
     db.commit()
     db.refresh(profile)
     search_service.index_profile(profile)
+
+    if payload.status == ProfileStatus.APPROVED and not was_approved_before and profile.user:
+        referral_service.grant_referral_reward(db, profile.user)
+
     return profile_service.to_out(profile)
 
 

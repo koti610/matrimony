@@ -10,6 +10,7 @@ from app.core.database import Base
 # autogenerate compares it against the live database.
 from app.models import user_models, profile_models, interest_models, message_models  # noqa: F401
 from app.models import otp_models, safety_models, engagement_models  # noqa: F401
+from app.models import payment_models, call_models, success_story_models  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
