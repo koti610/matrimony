@@ -36,6 +36,7 @@ class SMTPEmailProvider:
             if settings.SMTP_USER:
                 server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
             server.sendmail(settings.EMAIL_FROM, [to], msg.as_string())
+        logger.info("Sent email to %s via SMTP (%s)", to, settings.SMTP_HOST)
 
 
 def get_provider() -> EmailProvider:
