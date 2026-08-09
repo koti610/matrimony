@@ -116,6 +116,26 @@ def _activate_plan(user: User, plan_tier: str, plan: dict) -> None:
     user.message_credits = (user.message_credits or 0) + plan["message_credits"]
 
 
+def grant_comp_plan(user: User, plan_tier: str) -> None:
+    """Admin-granted premium (no purchase, no Order row - see
+    routes_admin.set_premium) - activates exactly like a real purchase
+    would, so the member gets real credits and an expiry instead of a
+    bare is_premium flag with nothing to spend and no expiry to lapse."""
+    plan = _get_plan(plan_tier)
+    _activate_plan(user, plan_tier, plan)
+
+
+def revoke_premium(user: User) -> None:
+    """Counterpart to grant_comp_plan(). Leaves any credit balance as-is
+    (matching how real-purchase credits are never clawed back) - but
+    since is_premium gates all credit-spending, nothing is usable until
+    premium is granted again."""
+    user.is_premium = False
+    user.plan_tier = "free"
+    user.plan_expires_at = None
+    user.premium_since = None
+
+
 def list_orders(db: Session, user_id):
     return db.query(Order).filter(Order.user_id == user_id).order_by(Order.created_at.desc()).all()
 

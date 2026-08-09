@@ -165,8 +165,10 @@ def set_premium(profile_id: str, is_premium: bool, db: Session = Depends(get_db)
     profile = db.get(Profile, profile_id)
     if profile is None or profile.user is None:
         raise HTTPException(404, "Profile not found.")
-    profile.user.is_premium = is_premium
-    profile.user.premium_since = datetime.utcnow() if is_premium else None
+    if is_premium:
+        payment_service.grant_comp_plan(profile.user, "gold")
+    else:
+        payment_service.revoke_premium(profile.user)
     db.commit()
     db.refresh(profile)
     return profile_service.to_out(profile)

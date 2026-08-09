@@ -256,8 +256,8 @@ function ProfileModeration() {
                 )}
                 {p.status === "approved" && <span className="pill pill-success">Approved</span>}
                 {p.status === "rejected" && <span className="pill pill-danger">Rejected</span>}
-                <button className="btn btn-sm" onClick={() => togglePremium(p)}>
-                  {p.is_premium ? "Revoke Premium" : "Grant Premium"}
+                <button className="btn btn-sm" onClick={() => togglePremium(p)} title={p.is_premium ? "" : "Comps a Gold plan (credits + 30-day expiry) at no charge"}>
+                  {p.is_premium ? "Revoke Premium" : "Grant Premium (Gold, free)"}
                 </button>
               </div>
             </div>
