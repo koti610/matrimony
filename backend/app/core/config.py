@@ -8,6 +8,9 @@ _INSECURE_DEFAULTS = {
     "SECRET_KEY": "change_me_in_production_please",
     "POSTGRES_PASSWORD": "change_me_in_production",
     "DEFAULT_ADMIN_PASSWORD": "administrator",
+    "VAPID_PRIVATE_KEY_PEM_B64": (
+        "LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JR0hBZ0VBTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEJHMHdhd0lCQVFRZ1hqeEdJUloyem41RlZVejEKZUtRN0FXRXl4ZmRtN0lVdlFLcDk4T3loRFVPaFJBTkNBQVNsRW40U2IybjNFUEZoZElDMmhqNFVDUEdaUXdTdwpGS2ZMTGRVcXFLSmZ1VVRXQm50aDYybm92cVJLQWFJbUdPVXVtSFI1TGdIUzFrTjE2S050RlRiWAotLS0tLUVORCBQUklWQVRFIEtFWS0tLS0tCg=="
+    ),
 }
 
 
@@ -57,6 +60,7 @@ class Settings(BaseSettings):
     RATE_LIMIT_LOGIN: str = "5/minute"
     RATE_LIMIT_REGISTER: str = "10/hour"
     RATE_LIMIT_OTP: str = "5/hour"
+    RATE_LIMIT_CONTACT: str = "5/hour"
 
     DEFAULT_ADMIN_EMAIL: str = "admin@telugumatrimony.com"
     DEFAULT_ADMIN_PASSWORD: str = "administrator"
@@ -100,6 +104,18 @@ class Settings(BaseSettings):
     # at dashboard.razorpay.com under Settings > API Keys > Test Mode.
     RAZORPAY_KEY_ID: str = ""
     RAZORPAY_KEY_SECRET: str = ""
+
+    # Web Push (VAPID) - standards-based, no external account/SaaS needed
+    # (unlike Firebase Cloud Messaging). The defaults below are a real,
+    # working keypair generated for local/demo use - regenerate your own
+    # for any real deployment (base64-encode a fresh EC P-256 private key
+    # PEM for VAPID_PRIVATE_KEY_PEM_B64, and the matching uncompressed
+    # public point, base64url, for VAPID_PUBLIC_KEY).
+    VAPID_PRIVATE_KEY_PEM_B64: str = (
+        "LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JR0hBZ0VBTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEJHMHdhd0lCQVFRZ1hqeEdJUloyem41RlZVejEKZUtRN0FXRXl4ZmRtN0lVdlFLcDk4T3loRFVPaFJBTkNBQVNsRW40U2IybjNFUEZoZElDMmhqNFVDUEdaUXdTdwpGS2ZMTGRVcXFLSmZ1VVRXQm50aDYybm92cVJLQWFJbUdPVXVtSFI1TGdIUzFrTjE2S050RlRiWAotLS0tLUVORCBQUklWQVRFIEtFWS0tLS0tCg=="
+    )
+    VAPID_PUBLIC_KEY: str = "BKUSfhJvafcQ8WF0gLaGPhQI8ZlDBLAUp8st1Sqool-5RNYGe2Hraei-pEoBoiYY5S6YdHkuAdLWQ3Xoo20VNtc"
+    VAPID_CONTACT_EMAIL: str = "admin@telugumatrimony.com"
 
     def insecure_defaults_in_use(self) -> list[str]:
         """Settings still sitting on their placeholder value - safe in

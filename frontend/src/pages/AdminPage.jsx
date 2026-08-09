@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { AdminAPI } from "../api/client.js";
 import SignupsChart from "../components/SignupsChart.jsx";
 
-const SECTIONS = ["Analytics", "Profiles", "Verifications", "Reports", "Success Stories", "Users"];
+const SECTIONS = ["Analytics", "Profiles", "Verifications", "Reports", "Success Stories", "Users", "Support"];
 
 function StatTile({ label, value }) {
   return (
@@ -349,6 +349,44 @@ function Users() {
   );
 }
 
+function Support() {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  function refresh() {
+    setLoading(true);
+    AdminAPI.listContactMessages().then(setRows).finally(() => setLoading(false));
+  }
+  useEffect(refresh, []);
+
+  async function resolve(id) {
+    await AdminAPI.resolveContactMessage(id);
+    refresh();
+  }
+
+  return (
+    <>
+      {loading && <div className="empty-state">Loading…</div>}
+      {!loading && rows.length === 0 && <div className="empty-state">No support messages.</div>}
+      <div className="stack-sm">
+        {rows.map((m) => (
+          <div key={m.id} className="panel panel-body-sm">
+            <div className="row-sm" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+              <div>
+                <strong style={{ color: "var(--maroon-900)" }}>{m.subject}</strong>
+                {m.is_resolved && <span className="pill pill-success" style={{ marginLeft: 8 }}>Resolved</span>}
+                <div className="profile-card-meta">{m.name} · {m.email} · {new Date(m.created_at).toLocaleString()}</div>
+                <div style={{ marginTop: "var(--space-2)", fontSize: "var(--text-sm)" }}>{m.message}</div>
+              </div>
+              {!m.is_resolved && <button className="btn btn-sm btn-primary" onClick={() => resolve(m.id)}>Mark resolved</button>}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export default function AdminPage() {
   const [section, setSection] = useState("Analytics");
 
@@ -366,6 +404,7 @@ export default function AdminPage() {
       {section === "Reports" && <Reports />}
       {section === "Success Stories" && <SuccessStories />}
       {section === "Users" && <Users />}
+      {section === "Support" && <Support />}
     </div>
   );
 }

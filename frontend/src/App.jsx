@@ -24,6 +24,7 @@ import PremiumPage from "./pages/PremiumPage.jsx";
 import SuccessStoriesPage from "./pages/SuccessStoriesPage.jsx";
 import CommunitiesIndexPage from "./pages/CommunitiesIndexPage.jsx";
 import CommunityLandingPage from "./pages/CommunityLandingPage.jsx";
+import ContactPage from "./pages/ContactPage.jsx";
 import AdminPage from "./pages/AdminPage.jsx";
 
 function BrandGlyph() {
@@ -98,6 +99,7 @@ function AppInner() {
         <Route path="/success-stories" element={<SuccessStoriesPage />} />
         <Route path="/communities" element={<CommunitiesIndexPage />} />
         <Route path="/communities/:slug" element={<CommunityLandingPage />} />
+        <Route path="/contact" element={<ContactPage />} />
         <Route path="/profile/setup" element={<Guard><ProfileSetupPage /></Guard>} />
         <Route path="/profile/:id" element={<Guard><ProfileDetailPage /></Guard>} />
         <Route path="/search" element={<Guard><SearchPage /></Guard>} />

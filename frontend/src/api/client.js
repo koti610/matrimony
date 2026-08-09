@@ -92,6 +92,16 @@ export const SuccessStoryAPI = {
   list: () => api.get("/success-stories").then((r) => r.data),
 };
 
+export const ContactAPI = {
+  submit: (payload) => api.post("/contact", payload).then((r) => r.data),
+};
+
+export const PushAPI = {
+  getVapidKey: () => api.get("/push/vapid-public-key").then((r) => r.data),
+  subscribe: (sub) => api.post("/push/subscribe", sub),
+  unsubscribe: (endpoint) => api.delete("/push/subscribe", { params: { endpoint } }),
+};
+
 export const InterestAPI = {
   send: (toProfileId) => api.post("/interests", { to_profile_id: toProfileId }).then((r) => r.data),
   accept: (id) => api.post(`/interests/${id}/accept`).then((r) => r.data),
@@ -128,6 +138,8 @@ export const AdminAPI = {
   listSuccessStories: () => api.get("/admin/success-stories").then((r) => r.data),
   createSuccessStory: (payload) => api.post("/admin/success-stories", payload).then((r) => r.data),
   deleteSuccessStory: (id) => api.delete(`/admin/success-stories/${id}`),
+  listContactMessages: () => api.get("/admin/contact-messages").then((r) => r.data),
+  resolveContactMessage: (id) => api.post(`/admin/contact-messages/${id}/resolve`).then((r) => r.data),
   listUsers: (q, page = 1, pageSize = 50) => api.get("/admin/users", { params: { q: q || undefined, page, page_size: pageSize } }).then((r) => r.data),
   suspendUser: (userId, isActive) => api.post(`/admin/users/${userId}/suspend`, null, { params: { is_active: isActive } }).then((r) => r.data),
 };

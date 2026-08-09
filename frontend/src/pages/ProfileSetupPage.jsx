@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ProfileAPI, AuthAPI, errorMessage } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import NotificationSetup from "../components/NotificationSetup.jsx";
 import {
   RELIGIONS, MARITAL_STATUSES, PHYSICAL_STATUSES, FAMILY_TYPES, FAMILY_STATUSES,
   EMPLOYED_IN, DOSHAM_OPTIONS, PROFILE_CREATED_BY, MOTHER_TONGUES, INDIAN_STATES,
@@ -354,6 +355,7 @@ export default function ProfileSetupPage() {
       )}
 
       <PhoneVerification />
+      <NotificationSetup />
       <ReferralPanel user={user} />
 
       {viewers && (

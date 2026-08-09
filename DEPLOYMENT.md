@@ -90,7 +90,33 @@ Going live for real money is then just swapping TEST keys for LIVE keys
 from the same Razorpay dashboard - no code changes. The signature
 verification in `verify_and_activate()` is the same either way.
 
-## 10. What's intentionally out of scope for now
+## 10. Push notifications (Web Push / VAPID)
+
+Real, working out of the box - `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY_PEM_B64`
+ship with a real keypair generated for local/demo use, no external
+account needed (this isn't Firebase - it's the standard Web Push API,
+sent directly to the browser vendor's push service). **Generate your
+own keypair for any real deployment** - the demo one is public in this
+repo's history, so anyone could forge push messages claiming to be your
+site if you keep it. Regenerate with `py_vapid` (see the comment in
+`backend/app/core/config.py` for the exact fields needed) and set both
+env vars; `ENVIRONMENT=production` refuses to boot on the placeholder
+key, same as `SECRET_KEY`.
+
+Note: Service Worker/Push APIs require a secure context - real HTTPS,
+or the browser's special exemption for the literal `localhost` origin.
+It won't activate over plain HTTP on any other hostname (e.g. testing
+via a Docker service name); this isn't a bug, it's the browser spec.
+
+## 11. Support inbox
+
+`/contact` is a public form (rate-limited); submissions land in Admin →
+Support and also email `DEFAULT_ADMIN_EMAIL` via the same pluggable
+email provider as everything else. No ticketing/reply-tracking beyond
+a resolved/unresolved flag - if support volume grows, this is the
+first thing to swap for a real helpdesk tool.
+
+## 12. What's intentionally out of scope for now
 
 - Multi-worker rate limiting: `slowapi`'s in-memory storage only
   enforces limits per-process. Running more than one backend replica

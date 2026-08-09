@@ -17,6 +17,7 @@ export default function Footer() {
       <div className="row-sm">
         <Link to="/success-stories" style={{ color: "var(--ink-500)" }}>Success Stories</Link>
         <Link to="/communities" style={{ color: "var(--ink-500)" }}>Communities</Link>
+        <Link to="/contact" style={{ color: "var(--ink-500)" }}>Contact</Link>
         <Link to="/terms" style={{ color: "var(--ink-500)" }}>{t("footer.terms")}</Link>
         <Link to="/privacy" style={{ color: "var(--ink-500)" }}>{t("footer.privacy")}</Link>
         {!user && <LanguageToggle />}
