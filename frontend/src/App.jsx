@@ -35,6 +35,13 @@ function BrandGlyph() {
   );
 }
 
+// Admin accounts are pure back-office - no dating profile, no member nav,
+// no access to member routes. This is where "home" means for each kind
+// of account, used both for the nav brand link and route redirects.
+function homeFor(user) {
+  return user?.is_admin ? "/admin" : "/search";
+}
+
 function NavBar() {
   const { user, logout } = useAuth();
   const { t } = useTranslation();
@@ -42,25 +49,30 @@ function NavBar() {
   if (!user) return null;
   return (
     <div className="topnav">
-      <NavLink to="/search" className="brand" onClick={() => setOpen(false)}>
+      <NavLink to={homeFor(user)} className="brand" onClick={() => setOpen(false)}>
         <BrandGlyph />
         <div>
           <div className="brand-name">{t("brand.name")}</div>
-          <div className="brand-tagline">{t("brand.tagline")}</div>
+          <div className="brand-tagline">{user.is_admin ? "Admin" : t("brand.tagline")}</div>
         </div>
       </NavLink>
       <button className="nav-hamburger" aria-label="Toggle menu" onClick={() => setOpen((v) => !v)}>
         <span /><span /><span />
       </button>
       <div className={`nav-links ${open ? "open" : ""}`} onClick={() => setOpen(false)}>
-        <NavLink to="/search" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.search")}</NavLink>
-        <NavLink to="/matches" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>Matches</NavLink>
-        <NavLink to="/interests" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.interests")}</NavLink>
-        <NavLink to="/shortlist" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.shortlist")}</NavLink>
-        <NavLink to="/messages" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.messages")}</NavLink>
-        <NavLink to="/premium" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>Premium</NavLink>
-        <NavLink to="/profile/setup" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.myProfile")}</NavLink>
-        {user.is_admin && <NavLink to="/admin" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.admin")}</NavLink>}
+        {user.is_admin ? (
+          <NavLink to="/admin" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.admin")}</NavLink>
+        ) : (
+          <>
+            <NavLink to="/search" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.search")}</NavLink>
+            <NavLink to="/matches" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>Matches</NavLink>
+            <NavLink to="/interests" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.interests")}</NavLink>
+            <NavLink to="/shortlist" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.shortlist")}</NavLink>
+            <NavLink to="/messages" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.messages")}</NavLink>
+            <NavLink to="/premium" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>Premium</NavLink>
+            <NavLink to="/profile/setup" className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}>{t("nav.myProfile")}</NavLink>
+          </>
+        )}
         <LanguageToggle style={{ marginLeft: "var(--space-4)" }} />
         <button className="btn btn-sm" onClick={logout} style={{ marginLeft: "var(--space-3)" }}>{t("nav.signOut")}</button>
       </div>
@@ -72,6 +84,16 @@ function Guard({ children }) {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
+  return children;
+}
+
+// Member-facing routes (search, messages, premium, ...) - admins are
+// redirected to their own dashboard instead, never seeing these pages.
+function MemberGuard({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.is_admin) return <Navigate to="/admin" replace />;
   return children;
 }
 
@@ -90,28 +112,28 @@ function AppInner() {
       <NavBar />
       <EmailVerificationBanner />
       <Routes>
-        <Route path="/" element={user ? <Navigate to="/search" replace /> : <HomePage />} />
-        <Route path="/login" element={user ? <Navigate to="/search" replace /> : <LoginPage />} />
-        <Route path="/register" element={user ? <Navigate to="/search" replace /> : <RegisterPage />} />
-        <Route path="/forgot-password" element={user ? <Navigate to="/search" replace /> : <ForgotPasswordPage />} />
+        <Route path="/" element={user ? <Navigate to={homeFor(user)} replace /> : <HomePage />} />
+        <Route path="/login" element={user ? <Navigate to={homeFor(user)} replace /> : <LoginPage />} />
+        <Route path="/register" element={user ? <Navigate to={homeFor(user)} replace /> : <RegisterPage />} />
+        <Route path="/forgot-password" element={user ? <Navigate to={homeFor(user)} replace /> : <ForgotPasswordPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/success-stories" element={<SuccessStoriesPage />} />
         <Route path="/communities" element={<CommunitiesIndexPage />} />
         <Route path="/communities/:slug" element={<CommunityLandingPage />} />
         <Route path="/contact" element={<ContactPage />} />
-        <Route path="/profile/setup" element={<Guard><ProfileSetupPage /></Guard>} />
-        <Route path="/profile/:id" element={<Guard><ProfileDetailPage /></Guard>} />
-        <Route path="/search" element={<Guard><SearchPage /></Guard>} />
-        <Route path="/matches" element={<Guard><TodaysMatchesPage /></Guard>} />
-        <Route path="/interests" element={<Guard><InterestsPage /></Guard>} />
-        <Route path="/shortlist" element={<Guard><ShortlistPage /></Guard>} />
-        <Route path="/messages" element={<Guard><MessagesPage /></Guard>} />
-        <Route path="/premium" element={<Guard><PremiumPage /></Guard>} />
+        <Route path="/profile/setup" element={<MemberGuard><ProfileSetupPage /></MemberGuard>} />
+        <Route path="/profile/:id" element={<MemberGuard><ProfileDetailPage /></MemberGuard>} />
+        <Route path="/search" element={<MemberGuard><SearchPage /></MemberGuard>} />
+        <Route path="/matches" element={<MemberGuard><TodaysMatchesPage /></MemberGuard>} />
+        <Route path="/interests" element={<MemberGuard><InterestsPage /></MemberGuard>} />
+        <Route path="/shortlist" element={<MemberGuard><ShortlistPage /></MemberGuard>} />
+        <Route path="/messages" element={<MemberGuard><MessagesPage /></MemberGuard>} />
+        <Route path="/premium" element={<MemberGuard><PremiumPage /></MemberGuard>} />
         <Route path="/admin" element={<Guard><AdminGuard><AdminPage /></AdminGuard></Guard>} />
-        <Route path="*" element={<Navigate to={user ? "/search" : "/"} replace />} />
+        <Route path="*" element={<Navigate to={user ? homeFor(user) : "/"} replace />} />
       </Routes>
-      {user && <CallModal />}
+      {user && !user.is_admin && <CallModal />}
       <Footer />
     </div>
   );

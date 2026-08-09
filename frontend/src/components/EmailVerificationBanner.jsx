@@ -9,7 +9,7 @@ export default function EmailVerificationBanner() {
   const [status, setStatus] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  if (!user || user.email_verified) return null;
+  if (!user || user.email_verified || user.is_admin) return null;
 
   async function resend() {
     setStatus("");
