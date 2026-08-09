@@ -123,7 +123,10 @@ function AppInner() {
         <Route path="/communities/:slug" element={<CommunityLandingPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/profile/setup" element={<MemberGuard><ProfileSetupPage /></MemberGuard>} />
-        <Route path="/profile/:id" element={<MemberGuard><ProfileDetailPage /></MemberGuard>} />
+        {/* Guard, not MemberGuard - admins need to view profiles too (moderation
+            context from Profiles/Verifications/Reports/Users tabs), just not
+            act on them as a member - see ProfileDetailPage's own is_admin check. */}
+        <Route path="/profile/:id" element={<Guard><ProfileDetailPage /></Guard>} />
         <Route path="/search" element={<MemberGuard><SearchPage /></MemberGuard>} />
         <Route path="/matches" element={<MemberGuard><TodaysMatchesPage /></MemberGuard>} />
         <Route path="/interests" element={<MemberGuard><InterestsPage /></MemberGuard>} />

@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { ProfileAPI, InterestAPI, ShortlistAPI, MessageAPI, errorMessage } from "../api/client.js";
 import VerifiedBadge from "../components/VerifiedBadge.jsx";
 import { useCall } from "../context/CallContext.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 
 const REPORT_REASONS = [
   ["fake_profile", "Fake profile"], ["inappropriate_content", "Inappropriate content"],
@@ -32,6 +33,8 @@ export default function ProfileDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { startCall } = useCall();
+  const { user } = useAuth();
+  const isAdmin = !!user?.is_admin;
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
   const [actionMsg, setActionMsg] = useState("");
@@ -45,9 +48,13 @@ export default function ProfileDetailPage() {
 
   function load() {
     ProfileAPI.get(id).then(setProfile).catch((err) => setError(errorMessage(err, "Profile not found.")));
-    ProfileAPI.getCompatibility(id).then(setCompatibility).catch(() => setCompatibility(null));
+    // Compatibility is a "your preferences vs their profile" comparison -
+    // meaningless from an admin's own account, so skip it in moderation view.
+    if (!isAdmin) {
+      ProfileAPI.getCompatibility(id).then(setCompatibility).catch(() => setCompatibility(null));
+    }
   }
-  useEffect(load, [id]);
+  useEffect(load, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function sendInterest() {
     setActionMsg("");
@@ -129,35 +136,41 @@ export default function ProfileDetailPage() {
           {profile.revealed_phone && <div style={{ color: "var(--ink-900)", fontWeight: 700, marginTop: "var(--space-2)" }}>📞 {profile.revealed_phone}</div>}
           {profile.about_me && <p style={{ marginTop: "var(--space-5)" }}>{profile.about_me}</p>}
 
-          <div className="row-sm" style={{ marginTop: "var(--space-7)", flexWrap: "wrap" }}>
-            <button className="btn btn-primary" onClick={sendInterest}>Send Interest</button>
-            <button className="btn btn-gold" onClick={shortlist}>★ Shortlist</button>
-            <button className="btn" onClick={() => startCall(id, "video")}>🎥 Video call</button>
-            <button className="btn" onClick={() => startCall(id, "audio")}>📞 Audio call</button>
-            {!blocked && <button className="btn btn-sm" onClick={blockProfile}>Block</button>}
-            <button className="btn btn-sm" onClick={() => setReportOpen((v) => !v)}>Report</button>
-          </div>
-          {reportOpen && (
-            <div className="panel panel-body-sm" style={{ marginTop: "var(--space-4)" }}>
-              <div className="field-group">
-                <label className="field-label">Reason</label>
-                <select className="field-select" value={reportReason} onChange={(e) => setReportReason(e.target.value)}>
-                  {REPORT_REASONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
+          {isAdmin ? (
+            <div className="pill pill-muted" style={{ marginTop: "var(--space-6)" }}>Admin view - moderation only, no member actions</div>
+          ) : (
+            <>
+              <div className="row-sm" style={{ marginTop: "var(--space-7)", flexWrap: "wrap" }}>
+                <button className="btn btn-primary" onClick={sendInterest}>Send Interest</button>
+                <button className="btn btn-gold" onClick={shortlist}>★ Shortlist</button>
+                <button className="btn" onClick={() => startCall(id, "video")}>🎥 Video call</button>
+                <button className="btn" onClick={() => startCall(id, "audio")}>📞 Audio call</button>
+                {!blocked && <button className="btn btn-sm" onClick={blockProfile}>Block</button>}
+                <button className="btn btn-sm" onClick={() => setReportOpen((v) => !v)}>Report</button>
               </div>
-              <div className="field-group">
-                <label className="field-label">Details (optional)</label>
-                <textarea className="field-textarea" rows={3} value={reportDetails} onChange={(e) => setReportDetails(e.target.value)} />
-              </div>
-              <button className="btn btn-sm btn-danger" onClick={submitReport}>Submit report</button>
-            </div>
-          )}
-          {actionMsg && <div className="field-hint" style={{ marginTop: "var(--space-3)" }}>{actionMsg}</div>}
+              {reportOpen && (
+                <div className="panel panel-body-sm" style={{ marginTop: "var(--space-4)" }}>
+                  <div className="field-group">
+                    <label className="field-label">Reason</label>
+                    <select className="field-select" value={reportReason} onChange={(e) => setReportReason(e.target.value)}>
+                      {REPORT_REASONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                  </div>
+                  <div className="field-group">
+                    <label className="field-label">Details (optional)</label>
+                    <textarea className="field-textarea" rows={3} value={reportDetails} onChange={(e) => setReportDetails(e.target.value)} />
+                  </div>
+                  <button className="btn btn-sm btn-danger" onClick={submitReport}>Submit report</button>
+                </div>
+              )}
+              {actionMsg && <div className="field-hint" style={{ marginTop: "var(--space-3)" }}>{actionMsg}</div>}
 
-          <div className="row-sm" style={{ marginTop: "var(--space-6)" }}>
-            <input className="field-input" style={{ flex: 1 }} placeholder="Send a message (requires accepted interest)…" value={messageDraft} onChange={(e) => setMessageDraft(e.target.value)} />
-            <button className="btn btn-sm" disabled={sendingMessage || !messageDraft.trim()} onClick={sendMessage}>Send</button>
-          </div>
+              <div className="row-sm" style={{ marginTop: "var(--space-6)" }}>
+                <input className="field-input" style={{ flex: 1 }} placeholder="Send a message (requires accepted interest)…" value={messageDraft} onChange={(e) => setMessageDraft(e.target.value)} />
+                <button className="btn btn-sm" disabled={sendingMessage || !messageDraft.trim()} onClick={sendMessage}>Send</button>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
