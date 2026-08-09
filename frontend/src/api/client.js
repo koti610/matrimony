@@ -10,9 +10,17 @@ const api = axios.create({ baseURL: "/api" });
 // validation error crashes the whole page instead of showing a message.
 export function errorMessage(err, fallback = "Something went wrong.") {
   const detail = err?.response?.data?.detail;
-  if (!detail) return fallback;
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) return detail.map((d) => d.msg || JSON.stringify(d)).join(" · ");
+  // No JSON `detail` at all - e.g. a proxy-level rejection (413 from nginx's
+  // upload size limit) or a network failure never reaches the FastAPI error
+  // handler, so there's no `detail` to read. Surface the status/network
+  // error instead of a fully generic message, so this is diagnosable
+  // without opening devtools.
+  const status = err?.response?.status;
+  if (status === 413) return "That file is too large.";
+  if (status) return `${fallback} (server returned ${status})`;
+  if (err?.message) return `${fallback} (${err.message})`;
   return fallback;
 }
 
