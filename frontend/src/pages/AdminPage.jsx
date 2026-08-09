@@ -1,9 +1,17 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { AdminAPI } from "../api/client.js";
 import SignupsChart from "../components/SignupsChart.jsx";
 
 const SECTIONS = ["Analytics", "Profiles", "Verifications", "Reports", "Success Stories", "Users", "Support"];
+
+// Profile links from admin tabs carry the current tab in the query string
+// (?from=admin&tab=Users) so ProfileDetailPage can render a "Back to Users"
+// link that returns to the right tab - plain browser back can't, since
+// AdminPage's tab is local state that resets to Analytics on remount.
+function profileLink(id, section) {
+  return `/profile/${id}?from=admin&tab=${encodeURIComponent(section)}`;
+}
 
 function StatTile({ label, value }) {
   return (
@@ -90,7 +98,7 @@ function ProfileModeration() {
           <div key={p.id} className="panel panel-body-sm">
             <div className="row-sm" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
               <div>
-                <Link to={`/profile/${p.id}`} style={{ fontWeight: 700, color: "var(--maroon-900)", textDecoration: "none" }}>
+                <Link to={profileLink(p.id, "Profiles")} style={{ fontWeight: 700, color: "var(--maroon-900)", textDecoration: "none" }}>
                   {p.full_name}{p.age ? `, ${p.age}` : ""}
                 </Link>
                 <div className="profile-card-meta">{[p.gender, p.religion, p.caste, p.city].filter(Boolean).join(" · ")}</div>
@@ -152,7 +160,7 @@ function Verifications() {
               ) : (
                 <span className="field-hint">No document submitted</span>
               )}
-              <Link to={`/profile/${p.id}`} style={{ fontWeight: 700, color: "var(--maroon-900)", textDecoration: "none" }}>
+              <Link to={profileLink(p.id, "Verifications")} style={{ fontWeight: 700, color: "var(--maroon-900)", textDecoration: "none" }}>
                 {p.full_name}{p.age ? `, ${p.age}` : ""}
               </Link>
             </div>
@@ -200,7 +208,7 @@ function Reports() {
             <div className="row-sm" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
               <div>
                 <div>
-                  <Link to={`/profile/${r.reported_profile_id}`} style={{ fontWeight: 700, color: "var(--maroon-900)", textDecoration: "none" }}>
+                  <Link to={profileLink(r.reported_profile_id, "Reports")} style={{ fontWeight: 700, color: "var(--maroon-900)", textDecoration: "none" }}>
                     {r.reported?.full_name || "Unknown profile"}
                   </Link>
                   <span className="field-hint"> reported by {r.reporter?.full_name || "unknown"}</span>
@@ -319,7 +327,7 @@ function Users() {
           <div key={u.id} className="panel panel-body-sm row-sm" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
             <div>
               {u.profile_id ? (
-                <Link to={`/profile/${u.profile_id}`} style={{ fontWeight: 700, color: "var(--maroon-900)", textDecoration: "none" }}>
+                <Link to={profileLink(u.profile_id, "Users")} style={{ fontWeight: 700, color: "var(--maroon-900)", textDecoration: "none" }}>
                   {u.profile_full_name || u.email}
                 </Link>
               ) : (
@@ -388,7 +396,9 @@ function Support() {
 }
 
 export default function AdminPage() {
-  const [section, setSection] = useState("Analytics");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const section = SECTIONS.includes(searchParams.get("tab")) ? searchParams.get("tab") : "Analytics";
+  const setSection = (s) => setSearchParams({ tab: s });
 
   return (
     <div className="page-content">

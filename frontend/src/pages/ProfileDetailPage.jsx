@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
 import { ProfileAPI, InterestAPI, ShortlistAPI, MessageAPI, errorMessage } from "../api/client.js";
 import VerifiedBadge from "../components/VerifiedBadge.jsx";
 import { useCall } from "../context/CallContext.jsx";
@@ -32,9 +32,11 @@ function Section({ title, children }) {
 export default function ProfileDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { startCall } = useCall();
   const { user } = useAuth();
   const isAdmin = !!user?.is_admin;
+  const adminBackTab = searchParams.get("from") === "admin" ? (searchParams.get("tab") || "Users") : null;
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
   const [actionMsg, setActionMsg] = useState("");
@@ -118,6 +120,11 @@ export default function ProfileDetailPage() {
 
   return (
     <div className="page-content" style={{ maxWidth: 900 }}>
+      {isAdmin && (
+        <Link to={`/admin?tab=${encodeURIComponent(adminBackTab || "Users")}`} className="btn btn-sm" style={{ marginBottom: "var(--space-5)", display: "inline-block" }}>
+          ← Back to {adminBackTab || "Users"}
+        </Link>
+      )}
       <div className="panel panel-body" style={{ display: "flex", gap: "var(--space-8)", marginBottom: "var(--space-7)", flexWrap: "wrap" }}>
         <div className="profile-photo" style={{ width: 220, flexShrink: 0, borderRadius: "var(--radius)" }}>
           {primaryPhoto ? <img src={primaryPhoto} alt={profile.full_name} /> : <span className="profile-photo-initials">{initials}</span>}
