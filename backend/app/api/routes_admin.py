@@ -4,21 +4,66 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import require_admin
+from app.core.deps import require_admin, get_current_user
 from app.models.profile_models import Profile, ProfileStatus
 from app.models.safety_models import ReportStatus
+from app.models.user_models import User
 from app.schemas.profile_schemas import ProfileOut, AdminModerateIn
 from app.schemas.safety_schemas import ReportOut, ReportResolveIn
 from app.schemas.analytics_schemas import AnalyticsOut
+from app.schemas.auth_schemas import UserAdminOut
 from app.services import profile_service, search_service, safety_service, analytics_service, referral_service
 from app.services.safety_service import SafetyError
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
 
+def _user_admin_out(user: User) -> UserAdminOut:
+    profile = user.profile
+    return UserAdminOut(
+        id=user.id, email=user.email, phone=user.phone, is_admin=user.is_admin, is_active=user.is_active,
+        email_verified=user.email_verified, phone_verified=user.phone_verified, plan_tier=user.plan_tier,
+        created_at=user.created_at, profile_id=profile.id if profile else None,
+        profile_full_name=profile.full_name if profile else None,
+        profile_status=profile.status.value if profile else None,
+    )
+
+
 @router.get("/analytics", response_model=AnalyticsOut)
 def get_analytics(db: Session = Depends(get_db)):
     return analytics_service.get_dashboard(db)
+
+
+@router.get("/users", response_model=List[UserAdminOut])
+def list_users(
+    q: Optional[str] = Query(None, description="Search by email or phone"),
+    page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    query = db.query(User)
+    if q:
+        like = f"%{q}%"
+        query = query.filter((User.email.ilike(like)) | (User.phone.ilike(like)))
+    rows = query.order_by(User.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    return [_user_admin_out(u) for u in rows]
+
+
+@router.post("/users/{user_id}/suspend", response_model=UserAdminOut)
+def set_user_active(
+    user_id: str, is_active: bool,
+    db: Session = Depends(get_db), admin: User = Depends(get_current_user),
+):
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(404, "User not found.")
+    if target.is_admin:
+        raise HTTPException(422, "Can't suspend an admin account.")
+    if target.id == admin.id:
+        raise HTTPException(422, "You can't suspend your own account.")
+    target.is_active = is_active
+    db.commit()
+    db.refresh(target)
+    return _user_admin_out(target)
 
 
 @router.get("/profiles", response_model=List[ProfileOut])

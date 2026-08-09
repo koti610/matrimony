@@ -42,6 +42,7 @@ export const AuthAPI = {
   updatePhone: (phone) => api.put("/auth/phone", { phone }).then((r) => r.data),
   requestPhoneOtp: () => api.post("/auth/otp/phone/request"),
   verifyPhoneOtp: (code) => api.post("/auth/otp/phone/verify", { code }).then((r) => r.data),
+  deleteAccount: (password) => api.delete("/auth/me", { data: { password } }),
 };
 
 export const ProfileAPI = {
@@ -127,6 +128,8 @@ export const AdminAPI = {
   listSuccessStories: () => api.get("/admin/success-stories").then((r) => r.data),
   createSuccessStory: (payload) => api.post("/admin/success-stories", payload).then((r) => r.data),
   deleteSuccessStory: (id) => api.delete(`/admin/success-stories/${id}`),
+  listUsers: (q, page = 1, pageSize = 50) => api.get("/admin/users", { params: { q: q || undefined, page, page_size: pageSize } }).then((r) => r.data),
+  suspendUser: (userId, isActive) => api.post(`/admin/users/${userId}/suspend`, null, { params: { is_active: isActive } }).then((r) => r.data),
 };
 
 export default api;

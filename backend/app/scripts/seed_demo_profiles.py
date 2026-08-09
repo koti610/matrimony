@@ -13,7 +13,8 @@ from app.core.database import SessionLocal
 from app.core.security import hash_password
 from app.models.profile_models import Gender, Profile, ProfileStatus
 from app.models.user_models import User
-from app.services import search_service
+from app.services import search_service, profile_service
+from app.services.horoscope_service import NAKSHATRAS, RASHIS
 
 DEMO_PASSWORD = "Passw0rd123"
 
@@ -185,7 +186,7 @@ def run() -> None:
     db = SessionLocal()
     created = 0
     try:
-        for data in PROFILES:
+        for i, data in enumerate(PROFILES):
             email = data["email"]
             if db.query(User).filter(User.email == email).first():
                 print(f"skip (exists): {data['full_name']} <{email}>")
@@ -196,6 +197,22 @@ def run() -> None:
             db.flush()
 
             profile_fields = {k: v for k, v in data.items() if k != "email"}
+            # Horoscope + partner preferences, so horoscope compatibility and
+            # match_service.composite_score have real data to work with
+            # instead of every pair landing on the "no data" fallback -
+            # see backfill_demo_horoscope_and_preferences.py for the same
+            # logic applied to profiles seeded before this existed.
+            age = profile_service.compute_age(data["date_of_birth"])
+            profile_fields.setdefault("star_nakshatra", NAKSHATRAS[i % len(NAKSHATRAS)])
+            profile_fields.setdefault("raasi_moon_sign", RASHIS[i % len(RASHIS)])
+            profile_fields.setdefault("pref_age_min", max(18, age - 5))
+            profile_fields.setdefault("pref_age_max", age + 5)
+            profile_fields.setdefault("pref_height_min_cm", 150)
+            profile_fields.setdefault("pref_height_max_cm", 190)
+            profile_fields.setdefault("pref_marital_status", ["never_married"])
+            profile_fields.setdefault("pref_religion", [data["religion"]] if data.get("religion") else None)
+            profile_fields.setdefault("pref_location", data.get("state"))
+
             profile = Profile(user_id=user.id, photos=[], status=ProfileStatus.APPROVED, **profile_fields)
             db.add(profile)
             db.commit()

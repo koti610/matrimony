@@ -175,6 +175,60 @@ function ReferralPanel({ user }) {
   );
 }
 
+function DeleteAccountPanel() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  async function doDelete() {
+    setBusy(true);
+    setErr("");
+    try {
+      await AuthAPI.deleteAccount(password);
+      logout();
+      navigate("/");
+    } catch (e) {
+      setErr(errorMessage(e, "Could not delete account."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="panel panel-body-sm" style={{ marginTop: "var(--space-9)", borderColor: "var(--danger)" }}>
+      <div className="section-label" style={{ color: "var(--danger)" }}>Danger zone</div>
+      {!open ? (
+        <button className="btn btn-sm btn-danger" onClick={() => setOpen(true)}>Delete my account</button>
+      ) : (
+        <div className="stack-sm" style={{ marginTop: "var(--space-3)" }}>
+          <div className="field-hint">
+            This permanently deletes your profile, photos, messages, and matches. This cannot be undone.
+          </div>
+          <input
+            className="field-input" type="password" placeholder="Confirm your password"
+            value={password} onChange={(e) => setPassword(e.target.value)}
+          />
+          <div className="checkbox-row">
+            <input id="confirm-delete" type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+            <label htmlFor="confirm-delete">I understand this is permanent.</label>
+          </div>
+          {err && <div className="field-hint" style={{ color: "var(--danger)" }}>{err}</div>}
+          <div className="row-sm">
+            <button className="btn btn-sm btn-danger" disabled={busy || !password || !confirmed} onClick={doDelete}>
+              {busy ? "Deleting…" : "Permanently delete my account"}
+            </button>
+            <button className="btn btn-sm" onClick={() => setOpen(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ProfileSetupPage() {
   const { t } = useTranslation();
   const { user, refreshUser } = useAuth();
@@ -459,6 +513,8 @@ export default function ProfileSetupPage() {
           )}
         </div>
       </div>
+
+      <DeleteAccountPanel />
     </div>
   );
 }

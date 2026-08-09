@@ -12,8 +12,9 @@ from app.models.otp_models import OTPPurpose
 from app.models.user_models import User
 from app.schemas.auth_schemas import (
     RegisterIn, LoginIn, TokenOut, UserOut, OTPVerifyIn, ForgotPasswordIn, ResetPasswordIn, UpdatePhoneIn,
+    DeleteAccountIn,
 )
-from app.services import otp_service, captcha_service
+from app.services import otp_service, captcha_service, storage_service, search_service
 from app.services.otp_service import OTPError
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -127,6 +128,30 @@ def verify_phone_otp(payload: OTPVerifyIn, user: User = Depends(get_current_user
     db.commit()
     db.refresh(user)
     return _user_out(user)
+
+
+@router.delete("/me", status_code=204)
+def delete_account(payload: DeleteAccountIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Self-service account deletion (right to erasure). Requires the
+    current password as confirmation since this is irreversible. Cleans
+    up storage objects and the search index before the DB cascade
+    (profiles.user_id, and everything hanging off profiles.id -
+    interests, messages, shortlists, blocks, reports, views, calls -
+    ondelete=CASCADE) removes every row belonging to this account."""
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(401, "Incorrect password.")
+
+    profile = user.profile
+    if profile is not None:
+        provider = storage_service.get_provider()
+        for photo in profile.photos or []:
+            provider.delete(photo["url"])
+        if profile.verification_document_url:
+            provider.delete(profile.verification_document_url)
+        search_service.delete_profile_doc(profile.id)
+
+    db.delete(user)
+    db.commit()
 
 
 @router.post("/password/forgot", status_code=204)

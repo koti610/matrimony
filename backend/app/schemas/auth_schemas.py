@@ -55,6 +55,25 @@ class UpdatePhoneIn(BaseModel):
     phone: str
 
 
+class DeleteAccountIn(BaseModel):
+    password: str
+
+
+class UserAdminOut(BaseModel):
+    id: UUID
+    email: str
+    phone: Optional[str] = None
+    is_admin: bool
+    is_active: bool
+    email_verified: bool
+    phone_verified: bool
+    plan_tier: str
+    created_at: datetime
+    profile_id: Optional[UUID] = None
+    profile_full_name: Optional[str] = None
+    profile_status: Optional[str] = None
+
+
 class ForgotPasswordIn(BaseModel):
     email: EmailStr
 

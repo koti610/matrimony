@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { AdminAPI } from "../api/client.js";
 import SignupsChart from "../components/SignupsChart.jsx";
 
-const SECTIONS = ["Analytics", "Profiles", "Verifications", "Reports", "Success Stories"];
+const SECTIONS = ["Analytics", "Profiles", "Verifications", "Reports", "Success Stories", "Users"];
 
 function StatTile({ label, value }) {
   return (
@@ -288,6 +288,67 @@ function SuccessStories() {
   );
 }
 
+function Users() {
+  const [q, setQ] = useState("");
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  function refresh() {
+    setLoading(true);
+    AdminAPI.listUsers(q).then(setRows).finally(() => setLoading(false));
+  }
+  useEffect(refresh, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function toggle(u) {
+    await AdminAPI.suspendUser(u.id, !u.is_active);
+    refresh();
+  }
+
+  return (
+    <>
+      <form className="row-sm" style={{ marginBottom: "var(--space-7)" }} onSubmit={(e) => { e.preventDefault(); refresh(); }}>
+        <input className="field-input" style={{ maxWidth: 320 }} placeholder="Search by email or phone" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="btn btn-sm" type="submit">Search</button>
+      </form>
+
+      {loading && <div className="empty-state">Loading…</div>}
+      {!loading && rows.length === 0 && <div className="empty-state">No users found.</div>}
+
+      <div className="stack-sm">
+        {rows.map((u) => (
+          <div key={u.id} className="panel panel-body-sm row-sm" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+            <div>
+              {u.profile_id ? (
+                <Link to={`/profile/${u.profile_id}`} style={{ fontWeight: 700, color: "var(--maroon-900)", textDecoration: "none" }}>
+                  {u.profile_full_name || u.email}
+                </Link>
+              ) : (
+                <strong style={{ color: "var(--maroon-900)" }}>{u.email}</strong>
+              )}
+              <div className="profile-card-meta">
+                {u.email} {u.phone && `· ${u.phone}`} · joined {new Date(u.created_at).toLocaleDateString()}
+              </div>
+              <div className="row-sm" style={{ marginTop: 4, flexWrap: "wrap" }}>
+                {u.is_admin && <span className="pill pill-gold">Admin</span>}
+                {!u.is_active && <span className="pill pill-danger">Suspended</span>}
+                {u.email_verified && <span className="pill pill-success">Email verified</span>}
+                {u.phone_verified && <span className="pill pill-success">Phone verified</span>}
+                {u.plan_tier !== "free" && <span className="pill pill-muted">{u.plan_tier}</span>}
+                {u.profile_status && <span className="pill pill-muted">profile: {u.profile_status}</span>}
+              </div>
+            </div>
+            {!u.is_admin && (
+              <button className={`btn btn-sm ${u.is_active ? "btn-danger" : "btn-primary"}`} onClick={() => toggle(u)}>
+                {u.is_active ? "Suspend" : "Reactivate"}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export default function AdminPage() {
   const [section, setSection] = useState("Analytics");
 
@@ -304,6 +365,7 @@ export default function AdminPage() {
       {section === "Verifications" && <Verifications />}
       {section === "Reports" && <Reports />}
       {section === "Success Stories" && <SuccessStories />}
+      {section === "Users" && <Users />}
     </div>
   );
 }
