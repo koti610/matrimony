@@ -28,7 +28,7 @@ from app.models.call_models import CallLog
 from app.models.profile_models import Profile
 from app.models.user_models import User
 from app.schemas.call_schemas import CallLogOut
-from app.services import interest_service, safety_service, profile_service
+from app.services import interest_service, safety_service, profile_service, payment_service
 
 logger = logging.getLogger("matrimony.calls")
 router = APIRouter(tags=["calls"])
@@ -50,6 +50,11 @@ def _authenticate(db: Session, token: str) -> User | None:
     user = db.get(User, payload.get("sub"))
     if user is None or not user.is_active or user.profile is None:
         return None
+    before = user.plan_tier
+    payment_service.apply_plan_expiry(user)
+    if user.plan_tier != before:
+        db.commit()
+        db.refresh(user)
     return user
 
 
@@ -99,6 +104,9 @@ async def call_signaling(websocket: WebSocket, token: str = Query(...)):
                 continue
 
             if msg_type == "call_offer":
+                if not user.is_premium:
+                    await websocket.send_text(json.dumps({"type": "error", "message": "Audio & video calling is a paid membership feature - upgrade to start calling."}))
+                    continue
                 if safety_service.is_blocked_either_way(db, user.profile.id, to_id):
                     await websocket.send_text(json.dumps({"type": "error", "message": "Cannot call this profile."}))
                     continue

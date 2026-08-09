@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { MessageAPI, ProfileAPI, errorMessage } from "../api/client.js";
+import { useAuth } from "../context/AuthContext.jsx";
 
 const POLL_MS = 6000;
 
@@ -13,6 +14,8 @@ function mergeMessages(existing, incoming) {
 
 export default function MessagesPage() {
   const { t } = useTranslation();
+  const { user, refreshUser } = useAuth();
+  const canSend = !!user?.is_premium && user.message_credits > 0;
   const [searchParams, setSearchParams] = useSearchParams();
   const activeId = searchParams.get("with");
 
@@ -90,6 +93,7 @@ export default function MessagesPage() {
       setDraft("");
       loadLatest(activeId);
       refreshThreads();
+      refreshUser();
     } catch (err) {
       setError(errorMessage(err, "Could not send message."));
     }
@@ -161,13 +165,19 @@ export default function MessagesPage() {
                   {messages.length === 0 && <div className="empty-state">Say hello!</div>}
                 </div>
                 {error && <div className="diagnostic-callout" style={{ margin: "0 var(--space-6) var(--space-4)" }}>{error}</div>}
-                <div className="row-sm" style={{ padding: "var(--space-5) var(--space-6)", borderTop: "1px solid var(--border)" }}>
-                  <input
-                    className="field-input" style={{ flex: 1 }} placeholder="Type a message…" value={draft}
-                    onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }}
-                  />
-                  <button className="btn btn-primary btn-sm" onClick={send} disabled={!draft.trim()}>Send</button>
-                </div>
+                {canSend ? (
+                  <div className="row-sm" style={{ padding: "var(--space-5) var(--space-6)", borderTop: "1px solid var(--border)" }}>
+                    <input
+                      className="field-input" style={{ flex: 1 }} placeholder="Type a message…" value={draft}
+                      onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }}
+                    />
+                    <button className="btn btn-primary btn-sm" onClick={send} disabled={!draft.trim()}>Send</button>
+                  </div>
+                ) : (
+                  <div className="field-hint" style={{ padding: "var(--space-5) var(--space-6)", borderTop: "1px solid var(--border)" }}>
+                    🔒 {!user?.is_premium ? <>Messaging is a paid membership feature - <Link to="/premium">upgrade</Link> to start chatting.</> : <>You've used all your message credits - <Link to="/premium">upgrade or renew</Link> for more.</>}
+                  </div>
+                )}
               </>
             )}
           </div>

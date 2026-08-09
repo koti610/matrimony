@@ -23,9 +23,9 @@ def _require_profile(user: User) -> str:
 
 @router.post("", response_model=MessageOut, status_code=201)
 def send_message(payload: MessageCreateIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    profile_id = _require_profile(user)
+    _require_profile(user)
     try:
-        msg = message_service.send_message(db, profile_id, payload.to_profile_id, payload.body)
+        msg = message_service.send_message(db, user, payload.to_profile_id, payload.body)
     except MessageError as exc:
         raise HTTPException(422, str(exc))
     notification_service.notify_new_message(db, msg)

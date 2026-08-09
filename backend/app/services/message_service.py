@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.models.message_models import Message
 from app.models.profile_models import Profile
+from app.models.user_models import User
 from app.services import interest_service, profile_service, safety_service
 
 
@@ -10,7 +11,8 @@ class MessageError(Exception):
     pass
 
 
-def send_message(db: Session, from_profile_id, to_profile_id, body: str) -> Message:
+def send_message(db: Session, user: User, to_profile_id, body: str) -> Message:
+    from_profile_id = user.profile.id
     if from_profile_id == to_profile_id:
         raise MessageError("You can't message yourself.")
     if safety_service.is_blocked_either_way(db, from_profile_id, to_profile_id):
@@ -19,6 +21,11 @@ def send_message(db: Session, from_profile_id, to_profile_id, body: str) -> Mess
         raise MessageError("You can only message a profile once interest has been accepted on either side.")
     if not body.strip():
         raise MessageError("Message can't be empty.")
+    if not user.is_premium:
+        raise MessageError("Messaging is a paid membership feature - upgrade to a plan to start chatting.")
+    if user.message_credits <= 0:
+        raise MessageError("You've used all your message credits - upgrade or renew your plan for more.")
+    user.message_credits -= 1
     msg = Message(from_profile_id=from_profile_id, to_profile_id=to_profile_id, body=body.strip())
     db.add(msg)
     db.commit()

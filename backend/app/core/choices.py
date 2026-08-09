@@ -44,14 +44,21 @@ INDIAN_STATES = [
 ]
 
 # SIMULATED billing - see app/services/payment_service.py. Prices are
-# illustrative demo values, not a real price list.
+# illustrative demo values, not a real price list. phone_credits/
+# email_credits/message_credits are topped up (added, not reset) onto the
+# member's balance on every purchase - see _activate_plan(). Free members
+# get none of these and can't call, message, or view contact details at
+# all - see routes_profiles.py, message_service.py, routes_calls.py.
 PLAN_TIERS = {
     "gold": {"label": "Gold", "amount_inr": 999, "duration_days": 30,
-              "perks": ["Unlimited daily interests", "See who viewed your profile", "Contact details of connections"]},
+              "phone_credits": 5, "email_credits": 5, "message_credits": 10,
+              "perks": ["Audio & video calling", "5 phone number reveals", "5 email reveals", "10 messages", "See who viewed your profile"]},
     "diamond": {"label": "Diamond", "amount_inr": 2499, "duration_days": 90,
-                 "perks": ["Everything in Gold", "Profile boost (7 days)", "Priority support"]},
+                 "phone_credits": 15, "email_credits": 15, "message_credits": 30,
+                 "perks": ["Everything in Gold", "15 phone reveals, 15 email reveals, 30 messages", "Profile boost (7 days)", "Priority support"]},
     "platinum": {"label": "Platinum", "amount_inr": 4999, "duration_days": 180,
-                  "perks": ["Everything in Diamond", "Profile boost (30 days)", "Dedicated relationship manager"]},
+                  "phone_credits": 40, "email_credits": 40, "message_credits": 80,
+                  "perks": ["Everything in Diamond", "40 phone reveals, 40 email reveals, 80 messages", "Profile boost (30 days)", "Dedicated relationship manager"]},
 }
 
 CONTACT_VISIBILITY = ["all_members", "connections_only", "premium_only"]

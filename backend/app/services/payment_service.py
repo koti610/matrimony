@@ -85,7 +85,7 @@ def verify_and_activate(
         status="paid", gateway="razorpay", gateway_order_id=razorpay_order_id, gateway_payment_id=razorpay_payment_id,
     )
     db.add(order)
-    _activate_plan(user, plan_tier, plan["duration_days"])
+    _activate_plan(user, plan_tier, plan)
     db.commit()
     db.refresh(order)
     return order
@@ -98,19 +98,22 @@ def charge_simulated(db: Session, user: User, plan_tier: str) -> Order:
         status="simulated_success", gateway="simulated",
     )
     db.add(order)
-    _activate_plan(user, plan_tier, plan["duration_days"])
+    _activate_plan(user, plan_tier, plan)
     db.commit()
     db.refresh(order)
     return order
 
 
-def _activate_plan(user: User, plan_tier: str, duration_days: int) -> None:
+def _activate_plan(user: User, plan_tier: str, plan: dict) -> None:
     now = datetime.utcnow()
     current_expiry = user.plan_expires_at if (user.plan_expires_at and user.plan_expires_at > now) else now
     user.plan_tier = plan_tier
-    user.plan_expires_at = current_expiry + timedelta(days=duration_days)
+    user.plan_expires_at = current_expiry + timedelta(days=plan["duration_days"])
     user.is_premium = True
     user.premium_since = user.premium_since or now
+    user.phone_reveal_credits = (user.phone_reveal_credits or 0) + plan["phone_credits"]
+    user.email_reveal_credits = (user.email_reveal_credits or 0) + plan["email_credits"]
+    user.message_credits = (user.message_credits or 0) + plan["message_credits"]
 
 
 def list_orders(db: Session, user_id):

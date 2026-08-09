@@ -34,7 +34,7 @@ export default function ProfileDetailPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { startCall } = useCall();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const isAdmin = !!user?.is_admin;
   const adminBackTab = searchParams.get("from") === "admin" ? (searchParams.get("tab") || "Users") : null;
   const [profile, setProfile] = useState(null);
@@ -49,7 +49,10 @@ export default function ProfileDetailPage() {
   const [blocked, setBlocked] = useState(false);
 
   function load() {
-    ProfileAPI.get(id).then(setProfile).catch((err) => setError(errorMessage(err, "Profile not found.")));
+    // Viewing a profile may spend a phone/email reveal credit server-side
+    // (see routes_profiles.view_profile) - refresh the local user so the
+    // header/premium page balance stays accurate without a full reload.
+    ProfileAPI.get(id).then((p) => { setProfile(p); refreshUser(); }).catch((err) => setError(errorMessage(err, "Profile not found.")));
     // Compatibility is a "your preferences vs their profile" comparison -
     // meaningless from an admin's own account, so skip it in moderation view.
     if (!isAdmin) {
@@ -83,6 +86,7 @@ export default function ProfileDetailPage() {
     try {
       await MessageAPI.send(id, messageDraft.trim());
       setMessageDraft("");
+      refreshUser();
       navigate(`/messages?with=${id}`);
     } catch (err) {
       setActionMsg(errorMessage(err, "Could not send message - interest must be accepted first."));
@@ -140,7 +144,24 @@ export default function ProfileDetailPage() {
           </div>
           <div style={{ color: "var(--ink-500)" }}>{[profile.city, profile.state, profile.country].filter(Boolean).join(", ")}</div>
           <div style={{ color: "var(--ink-500)" }}>{[profile.highest_education, profile.occupation].filter(Boolean).join(" · ")}</div>
-          {profile.revealed_phone && <div style={{ color: "var(--ink-900)", fontWeight: 700, marginTop: "var(--space-2)" }}>📞 {profile.revealed_phone}</div>}
+          {!isAdmin && (
+            <div style={{ marginTop: "var(--space-2)" }}>
+              {profile.revealed_phone ? (
+                <div style={{ color: "var(--ink-900)", fontWeight: 700 }}>📞 {profile.revealed_phone}</div>
+              ) : (
+                <div className="field-hint">
+                  🔒 {!user?.is_premium ? <>Phone number visible to paid members - <Link to="/premium">upgrade to view</Link></> : "Phone number not available (connect first, or you're out of reveal credits)"}
+                </div>
+              )}
+              {profile.revealed_email ? (
+                <div style={{ color: "var(--ink-900)", fontWeight: 700 }}>✉️ {profile.revealed_email}</div>
+              ) : (
+                <div className="field-hint">
+                  🔒 {!user?.is_premium ? <>Email visible to paid members - <Link to="/premium">upgrade to view</Link></> : "Email not available (connect first, or you're out of reveal credits)"}
+                </div>
+              )}
+            </div>
+          )}
           {profile.about_me && <p style={{ marginTop: "var(--space-5)" }}>{profile.about_me}</p>}
 
           {isAdmin ? (
@@ -150,8 +171,14 @@ export default function ProfileDetailPage() {
               <div className="row-sm" style={{ marginTop: "var(--space-7)", flexWrap: "wrap" }}>
                 <button className="btn btn-primary" onClick={sendInterest}>Send Interest</button>
                 <button className="btn btn-gold" onClick={shortlist}>★ Shortlist</button>
-                <button className="btn" onClick={() => startCall(id, "video")}>🎥 Video call</button>
-                <button className="btn" onClick={() => startCall(id, "audio")}>📞 Audio call</button>
+                {user?.is_premium ? (
+                  <>
+                    <button className="btn" onClick={() => startCall(id, "video")}>🎥 Video call</button>
+                    <button className="btn" onClick={() => startCall(id, "audio")}>📞 Audio call</button>
+                  </>
+                ) : (
+                  <Link to="/premium" className="btn" style={{ textDecoration: "none" }}>🔒 Upgrade to call</Link>
+                )}
                 {!blocked && <button className="btn btn-sm" onClick={blockProfile}>Block</button>}
                 <button className="btn btn-sm" onClick={() => setReportOpen((v) => !v)}>Report</button>
               </div>
@@ -172,10 +199,22 @@ export default function ProfileDetailPage() {
               )}
               {actionMsg && <div className="field-hint" style={{ marginTop: "var(--space-3)" }}>{actionMsg}</div>}
 
-              <div className="row-sm" style={{ marginTop: "var(--space-6)" }}>
-                <input className="field-input" style={{ flex: 1 }} placeholder="Send a message (requires accepted interest)…" value={messageDraft} onChange={(e) => setMessageDraft(e.target.value)} />
-                <button className="btn btn-sm" disabled={sendingMessage || !messageDraft.trim()} onClick={sendMessage}>Send</button>
-              </div>
+              {user?.is_premium ? (
+                user.message_credits > 0 ? (
+                  <div className="row-sm" style={{ marginTop: "var(--space-6)" }}>
+                    <input className="field-input" style={{ flex: 1 }} placeholder="Send a message (requires accepted interest)…" value={messageDraft} onChange={(e) => setMessageDraft(e.target.value)} />
+                    <button className="btn btn-sm" disabled={sendingMessage || !messageDraft.trim()} onClick={sendMessage}>Send</button>
+                  </div>
+                ) : (
+                  <div className="field-hint" style={{ marginTop: "var(--space-6)" }}>
+                    🔒 You've used all your message credits - <Link to="/premium">upgrade or renew</Link> for more.
+                  </div>
+                )
+              ) : (
+                <div className="field-hint" style={{ marginTop: "var(--space-6)" }}>
+                  🔒 Messaging is a paid membership feature - <Link to="/premium">upgrade</Link> to start chatting.
+                </div>
+              )}
             </>
           )}
         </div>

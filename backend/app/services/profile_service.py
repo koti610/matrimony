@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.text_utils import normalize_free_text
+from app.models.contact_reveal_models import ContactReveal
 from app.models.profile_models import Profile, ProfileStatus
+from app.models.user_models import User
 from app.schemas.profile_schemas import ProfileCardOut, ProfileOut
 from app.services import search_service, storage_service, moderation_service
 from app.services.moderation_service import ModerationError
@@ -154,3 +156,39 @@ def remove_photo(db: Session, profile: Profile, url: str) -> Profile:
     storage_service.get_provider().delete(url)
     search_service.index_profile(profile)
     return profile
+
+
+def spend_contact_credit(db: Session, viewer: User, profile: Profile, owner_allows: bool) -> tuple:
+    """Reveals `profile`'s phone/email to `viewer`, spending one credit per
+    contact type the first time - re-viewing an already-unlocked profile
+    is free. Free members (is_premium False) never see either, regardless
+    of `owner_allows` or leftover credits - see routes_profiles.view_profile.
+    Returns (phone_or_none, email_or_none)."""
+    if not owner_allows or not viewer.is_premium or profile.user is None:
+        return None, None
+
+    reveal = db.query(ContactReveal).filter_by(viewer_user_id=viewer.id, target_profile_id=profile.id).first()
+    if reveal is None:
+        reveal = ContactReveal(viewer_user_id=viewer.id, target_profile_id=profile.id)
+        db.add(reveal)
+
+    phone_value = None
+    if profile.user.phone:
+        if reveal.revealed_phone:
+            phone_value = profile.user.phone
+        elif viewer.phone_reveal_credits > 0:
+            viewer.phone_reveal_credits -= 1
+            reveal.revealed_phone = True
+            phone_value = profile.user.phone
+
+    email_value = None
+    if profile.user.email:
+        if reveal.revealed_email:
+            email_value = profile.user.email
+        elif viewer.email_reveal_credits > 0:
+            viewer.email_reveal_credits -= 1
+            reveal.revealed_email = True
+            email_value = profile.user.email
+
+    db.commit()
+    return phone_value, email_value

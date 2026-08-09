@@ -139,13 +139,19 @@ def view_profile(profile_id: str, user: User = Depends(get_current_user), db: Se
 
     if is_owner:
         out.revealed_phone = profile.user.phone if profile.user else None
-    elif profile.user and profile.user.phone:
+        out.revealed_email = profile.user.email if profile.user else None
+    elif user.is_admin:
+        # Moderation context, not a member action - same bypass as
+        # verification_document_url above. Doesn't spend a credit.
+        out.revealed_phone = profile.user.phone if profile.user else None
+        out.revealed_email = profile.user.email if profile.user else None
+    elif profile.user:
         can_reveal = (
             profile.contact_visible == "all_members"
             or (profile.contact_visible == "connections_only" and connected)
             or (profile.contact_visible == "premium_only" and user.is_premium)
         )
-        out.revealed_phone = profile.user.phone if can_reveal else None
+        out.revealed_phone, out.revealed_email = profile_service.spend_contact_credit(db, user, profile, can_reveal)
 
     if not is_owner and user.profile:
         try:

@@ -88,6 +88,10 @@ export function CallProvider({ children }) {
 
   async function startCall(toProfileId, type = "video") {
     setError("");
+    if (!user?.is_premium) {
+      setError("Audio & video calling is a paid membership feature - upgrade to start calling.");
+      return;
+    }
     setPeerProfileId(toProfileId);
     setCallType(type);
     setCallState("calling");

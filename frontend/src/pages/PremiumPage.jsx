@@ -113,6 +113,18 @@ export default function PremiumPage() {
               ⚡ Boost my profile
             </button>
           )}
+          {user.is_premium && (
+            <div className="field-hint" style={{ marginTop: "var(--space-3)" }}>
+              📞 {user.phone_reveal_credits} phone reveal{user.phone_reveal_credits === 1 ? "" : "s"} left
+              {" · "}✉️ {user.email_reveal_credits} email reveal{user.email_reveal_credits === 1 ? "" : "s"} left
+              {" · "}💬 {user.message_credits} message{user.message_credits === 1 ? "" : "s"} left
+            </div>
+          )}
+          {!user.is_premium && (
+            <div className="field-hint" style={{ marginTop: "var(--space-3)" }}>
+              Free members can't call, message, or view contact details - choose a plan below to unlock these.
+            </div>
+          )}
         </div>
       )}
 

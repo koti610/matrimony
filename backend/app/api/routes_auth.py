@@ -25,7 +25,9 @@ def _user_out(user: User) -> UserOut:
         id=user.id, email=user.email, phone=user.phone, is_admin=user.is_admin,
         has_profile=user.profile is not None, email_verified=user.email_verified,
         phone_verified=user.phone_verified, is_premium=user.is_premium, plan_tier=user.plan_tier,
-        plan_expires_at=user.plan_expires_at, referral_code=user.referral_code,
+        plan_expires_at=user.plan_expires_at, phone_reveal_credits=user.phone_reveal_credits,
+        email_reveal_credits=user.email_reveal_credits, message_credits=user.message_credits,
+        referral_code=user.referral_code,
     )
 
 

@@ -133,6 +133,7 @@ class ProfileOut(ProfileBase):
     age: Optional[int] = None  # computed - see profile_service.to_out
     is_boosted: bool = False  # computed - see profile_service.to_out
     revealed_phone: Optional[str] = None  # computed per-viewer - see routes_profiles.view_profile
+    revealed_email: Optional[str] = None  # computed per-viewer - see routes_profiles.view_profile
     compatibility_percentage: Optional[int] = None  # computed - see match_service.composite_score
 
 

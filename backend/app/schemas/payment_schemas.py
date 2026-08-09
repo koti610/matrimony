@@ -9,6 +9,9 @@ class PlanOut(BaseModel):
     label: str
     amount_inr: int
     duration_days: int
+    phone_credits: int
+    email_credits: int
+    message_credits: int
     perks: List[str]
 
 

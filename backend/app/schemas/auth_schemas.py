@@ -44,6 +44,9 @@ class UserOut(BaseModel):
     is_premium: bool = False
     plan_tier: str = "free"
     plan_expires_at: Optional[datetime] = None
+    phone_reveal_credits: int = 0
+    email_reveal_credits: int = 0
+    message_credits: int = 0
     referral_code: str = ""
 
 
