@@ -142,6 +142,7 @@ export const AdminAPI = {
   resolveContactMessage: (id) => api.post(`/admin/contact-messages/${id}/resolve`).then((r) => r.data),
   listUsers: (q, page = 1, pageSize = 50) => api.get("/admin/users", { params: { q: q || undefined, page, page_size: pageSize } }).then((r) => r.data),
   suspendUser: (userId, isActive) => api.post(`/admin/users/${userId}/suspend`, null, { params: { is_active: isActive } }).then((r) => r.data),
+  listUserOrders: (userId) => api.get(`/admin/users/${userId}/orders`).then((r) => r.data),
 };
 
 export default api;

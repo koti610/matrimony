@@ -1,10 +1,12 @@
 from datetime import datetime
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import require_admin, get_current_user
+from app.models.payment_models import Order
 from app.models.profile_models import Profile, ProfileStatus
 from app.models.safety_models import ReportStatus
 from app.models.user_models import User
@@ -12,17 +14,26 @@ from app.schemas.profile_schemas import ProfileOut, AdminModerateIn
 from app.schemas.safety_schemas import ReportOut, ReportResolveIn
 from app.schemas.analytics_schemas import AnalyticsOut
 from app.schemas.auth_schemas import UserAdminOut
-from app.services import profile_service, search_service, safety_service, analytics_service, referral_service
+from app.schemas.payment_schemas import AdminOrderOut
+from app.services import profile_service, search_service, safety_service, analytics_service, referral_service, payment_service
 from app.services.safety_service import SafetyError
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
 
-def _user_admin_out(user: User) -> UserAdminOut:
+def _user_admin_out(user: User, db: Session) -> UserAdminOut:
     profile = user.profile
+    totals = (
+        db.query(func.coalesce(func.sum(Order.amount_inr), 0), func.max(Order.created_at))
+        .filter(Order.user_id == user.id)
+        .one()
+    )
+    total_paid_inr, last_payment_at = totals
     return UserAdminOut(
         id=user.id, email=user.email, phone=user.phone, is_admin=user.is_admin, is_active=user.is_active,
-        email_verified=user.email_verified, phone_verified=user.phone_verified, plan_tier=user.plan_tier,
+        email_verified=user.email_verified, phone_verified=user.phone_verified,
+        is_premium=user.is_premium, plan_tier=user.plan_tier, plan_expires_at=user.plan_expires_at,
+        total_paid_inr=total_paid_inr, last_payment_at=last_payment_at,
         created_at=user.created_at, profile_id=profile.id if profile else None,
         profile_full_name=profile.full_name if profile else None,
         profile_status=profile.status.value if profile else None,
@@ -45,7 +56,14 @@ def list_users(
         like = f"%{q}%"
         query = query.filter((User.email.ilike(like)) | (User.phone.ilike(like)))
     rows = query.order_by(User.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()
-    return [_user_admin_out(u) for u in rows]
+    return [_user_admin_out(u, db) for u in rows]
+
+
+@router.get("/users/{user_id}/orders", response_model=List[AdminOrderOut])
+def list_user_orders(user_id: str, db: Session = Depends(get_db)):
+    if db.get(User, user_id) is None:
+        raise HTTPException(404, "User not found.")
+    return payment_service.list_orders(db, user_id)
 
 
 @router.post("/users/{user_id}/suspend", response_model=UserAdminOut)
@@ -63,7 +81,7 @@ def set_user_active(
     target.is_active = is_active
     db.commit()
     db.refresh(target)
-    return _user_admin_out(target)
+    return _user_admin_out(target, db)
 
 
 @router.get("/profiles", response_model=List[ProfileOut])

@@ -67,7 +67,11 @@ class UserAdminOut(BaseModel):
     is_active: bool
     email_verified: bool
     phone_verified: bool
+    is_premium: bool = False
     plan_tier: str
+    plan_expires_at: Optional[datetime] = None
+    total_paid_inr: int = 0
+    last_payment_at: Optional[datetime] = None
     created_at: datetime
     profile_id: Optional[UUID] = None
     profile_full_name: Optional[str] = None

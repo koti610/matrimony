@@ -27,6 +27,13 @@ class OrderOut(BaseModel):
     created_at: datetime
 
 
+class AdminOrderOut(OrderOut):
+    """Same as OrderOut plus the gateway's own payment reference - useful
+    for admins reconciling a payment against Razorpay's dashboard."""
+    gateway_order_id: Optional[str] = None
+    gateway_payment_id: Optional[str] = None
+
+
 class CheckoutResponseOut(BaseModel):
     """POST /payments/checkout returns one of two shapes depending on
     whether a real gateway is configured:

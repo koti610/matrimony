@@ -296,10 +296,59 @@ function SuccessStories() {
   );
 }
 
+function formatINR(amount) {
+  return `₹${(amount || 0).toLocaleString("en-IN")}`;
+}
+
+function UserPaymentHistory({ userId }) {
+  const [orders, setOrders] = useState(null);
+
+  useEffect(() => {
+    AdminAPI.listUserOrders(userId).then(setOrders).catch(() => setOrders([]));
+  }, [userId]);
+
+  if (orders === null) return <div className="field-hint">Loading payment history…</div>;
+  if (orders.length === 0) return <div className="field-hint">No payments on record.</div>;
+
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--text-sm)" }}>
+        <thead>
+          <tr style={{ textAlign: "left", color: "var(--ink-500)" }}>
+            <th style={{ padding: "4px 8px" }}>Date</th>
+            <th style={{ padding: "4px 8px" }}>Plan</th>
+            <th style={{ padding: "4px 8px" }}>Amount</th>
+            <th style={{ padding: "4px 8px" }}>Duration</th>
+            <th style={{ padding: "4px 8px" }}>Status</th>
+            <th style={{ padding: "4px 8px" }}>Gateway</th>
+            <th style={{ padding: "4px 8px" }}>Reference</th>
+          </tr>
+        </thead>
+        <tbody>
+          {orders.map((o) => (
+            <tr key={o.id} style={{ borderTop: "1px solid var(--border)" }}>
+              <td style={{ padding: "4px 8px" }}>{new Date(o.created_at).toLocaleString()}</td>
+              <td style={{ padding: "4px 8px", textTransform: "capitalize" }}>{o.plan_tier}</td>
+              <td style={{ padding: "4px 8px", fontWeight: 600 }}>{formatINR(o.amount_inr)}</td>
+              <td style={{ padding: "4px 8px" }}>{o.duration_days} days</td>
+              <td style={{ padding: "4px 8px" }}>
+                <span className={`pill ${o.status.includes("success") || o.status === "paid" ? "pill-success" : "pill-danger"}`}>{o.status}</span>
+              </td>
+              <td style={{ padding: "4px 8px", textTransform: "capitalize" }}>{o.gateway}</td>
+              <td style={{ padding: "4px 8px", color: "var(--ink-500)" }}>{o.gateway_payment_id || o.gateway_order_id || "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Users() {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState(null);
 
   function refresh() {
     setLoading(true);
@@ -323,35 +372,65 @@ function Users() {
       {!loading && rows.length === 0 && <div className="empty-state">No users found.</div>}
 
       <div className="stack-sm">
-        {rows.map((u) => (
-          <div key={u.id} className="panel panel-body-sm row-sm" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
-            <div>
-              {u.profile_id ? (
-                <Link to={profileLink(u.profile_id, "Users")} style={{ fontWeight: 700, color: "var(--maroon-900)", textDecoration: "none" }}>
-                  {u.profile_full_name || u.email}
-                </Link>
-              ) : (
-                <strong style={{ color: "var(--maroon-900)" }}>{u.email}</strong>
+        {rows.map((u) => {
+          const isExpired = u.plan_expires_at && new Date(u.plan_expires_at) < new Date();
+          return (
+            <div key={u.id} className="panel panel-body-sm">
+              <div className="row-sm" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+                <div>
+                  {u.profile_id ? (
+                    <Link to={profileLink(u.profile_id, "Users")} style={{ fontWeight: 700, color: "var(--maroon-900)", textDecoration: "none" }}>
+                      {u.profile_full_name || u.email}
+                    </Link>
+                  ) : (
+                    <strong style={{ color: "var(--maroon-900)" }}>{u.email}</strong>
+                  )}
+                  <div className="profile-card-meta">
+                    {u.email} {u.phone && `· ${u.phone}`} · joined {new Date(u.created_at).toLocaleDateString()}
+                  </div>
+                  <div className="row-sm" style={{ marginTop: 4, flexWrap: "wrap" }}>
+                    {u.is_admin && <span className="pill pill-gold">Admin</span>}
+                    {!u.is_active && <span className="pill pill-danger">Suspended</span>}
+                    {u.email_verified && <span className="pill pill-success">Email verified</span>}
+                    {u.phone_verified && <span className="pill pill-success">Phone verified</span>}
+                    {u.plan_tier === "free" ? (
+                      <span className="pill pill-muted">Free account</span>
+                    ) : (
+                      <span className={`pill ${isExpired ? "pill-danger" : "pill-gold"}`} style={{ textTransform: "capitalize" }}>
+                        {u.plan_tier}{isExpired ? " (expired)" : ""}
+                      </span>
+                    )}
+                    {u.profile_status && <span className="pill pill-muted">profile: {u.profile_status}</span>}
+                  </div>
+                  {u.plan_tier !== "free" && (
+                    <div className="profile-card-meta" style={{ marginTop: 4 }}>
+                      Valid till {u.plan_expires_at ? new Date(u.plan_expires_at).toLocaleDateString() : "—"}
+                      {" · "}Total paid {formatINR(u.total_paid_inr)}
+                      {u.last_payment_at && ` · last paid ${new Date(u.last_payment_at).toLocaleDateString()}`}
+                    </div>
+                  )}
+                </div>
+                <div className="row-sm" style={{ flexWrap: "wrap" }}>
+                  {u.total_paid_inr > 0 && (
+                    <button className="btn btn-sm" onClick={() => setExpanded(expanded === u.id ? null : u.id)}>
+                      {expanded === u.id ? "Hide payments" : "View payments"}
+                    </button>
+                  )}
+                  {!u.is_admin && (
+                    <button className={`btn btn-sm ${u.is_active ? "btn-danger" : "btn-primary"}`} onClick={() => toggle(u)}>
+                      {u.is_active ? "Suspend" : "Reactivate"}
+                    </button>
+                  )}
+                </div>
+              </div>
+              {expanded === u.id && (
+                <div style={{ marginTop: "var(--space-4)", borderTop: "1px solid var(--border)", paddingTop: "var(--space-4)" }}>
+                  <UserPaymentHistory userId={u.id} />
+                </div>
               )}
-              <div className="profile-card-meta">
-                {u.email} {u.phone && `· ${u.phone}`} · joined {new Date(u.created_at).toLocaleDateString()}
-              </div>
-              <div className="row-sm" style={{ marginTop: 4, flexWrap: "wrap" }}>
-                {u.is_admin && <span className="pill pill-gold">Admin</span>}
-                {!u.is_active && <span className="pill pill-danger">Suspended</span>}
-                {u.email_verified && <span className="pill pill-success">Email verified</span>}
-                {u.phone_verified && <span className="pill pill-success">Phone verified</span>}
-                {u.plan_tier !== "free" && <span className="pill pill-muted">{u.plan_tier}</span>}
-                {u.profile_status && <span className="pill pill-muted">profile: {u.profile_status}</span>}
-              </div>
             </div>
-            {!u.is_admin && (
-              <button className={`btn btn-sm ${u.is_active ? "btn-danger" : "btn-primary"}`} onClick={() => toggle(u)}>
-                {u.is_active ? "Suspend" : "Reactivate"}
-              </button>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
     </>
   );
