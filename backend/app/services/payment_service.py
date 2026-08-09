@@ -15,14 +15,17 @@ collects nothing at all. See DEPLOYMENT.md for how to get test keys.
 """
 import hashlib
 import hmac
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from typing import Optional
 
 import requests
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.choices import PLAN_TIERS
 from app.core.config import settings
 from app.models.payment_models import Order
+from app.models.profile_models import Profile
 from app.models.user_models import User
 
 RAZORPAY_API_BASE = "https://api.razorpay.com/v1"
@@ -112,6 +115,83 @@ def _activate_plan(user: User, plan_tier: str, duration_days: int) -> None:
 
 def list_orders(db: Session, user_id):
     return db.query(Order).filter(Order.user_id == user_id).order_by(Order.created_at.desc()).all()
+
+
+def get_payment_summary(db: Session) -> dict:
+    """Revenue rollups for the admin payment dashboard. All Order rows
+    represent completed charges (simulated or real) - there's no
+    pending/failed state recorded, so summing amount_inr is a true
+    revenue total, not a "requested" total."""
+    now = datetime.utcnow()
+    today_start = datetime(now.year, now.month, now.day)
+    week_start = today_start - timedelta(days=today_start.weekday())
+    month_start = datetime(now.year, now.month, 1)
+    year_start = datetime(now.year, 1, 1)
+
+    def sum_since(since: datetime) -> int:
+        return db.query(func.coalesce(func.sum(Order.amount_inr), 0)).filter(Order.created_at >= since).scalar()
+
+    total_all_time = db.query(func.coalesce(func.sum(Order.amount_inr), 0)).scalar()
+    total_transactions = db.query(func.count(Order.id)).scalar()
+
+    since_30 = now - timedelta(days=29)
+    rows = (
+        db.query(func.date(Order.created_at).label("day"), func.coalesce(func.sum(Order.amount_inr), 0))
+        .filter(Order.created_at >= since_30)
+        .group_by("day")
+        .all()
+    )
+    amounts_by_day = {d.isoformat() if isinstance(d, date) else str(d): a for d, a in rows}
+    today = now.date()
+    revenue_last_30_days = [
+        {"date": (today - timedelta(days=i)).isoformat(), "amount_inr": amounts_by_day.get((today - timedelta(days=i)).isoformat(), 0)}
+        for i in range(29, -1, -1)
+    ]
+
+    revenue_by_plan = {
+        plan_tier: {"count": count, "amount_inr": amount}
+        for plan_tier, count, amount in (
+            db.query(Order.plan_tier, func.count(Order.id), func.coalesce(func.sum(Order.amount_inr), 0))
+            .group_by(Order.plan_tier)
+            .all()
+        )
+    }
+
+    return {
+        "total_today": sum_since(today_start),
+        "total_this_week": sum_since(week_start),
+        "total_this_month": sum_since(month_start),
+        "total_this_year": sum_since(year_start),
+        "total_all_time": total_all_time,
+        "total_transactions": total_transactions,
+        "revenue_last_30_days": revenue_last_30_days,
+        "revenue_by_plan": revenue_by_plan,
+    }
+
+
+def list_all_orders(
+    db: Session, q: Optional[str] = None, plan_tier: Optional[str] = None, gateway: Optional[str] = None,
+    date_from: Optional[datetime] = None, date_to: Optional[datetime] = None,
+    page: int = 1, page_size: int = 50,
+):
+    """Every payment across every member, joined with the paying user and
+    their profile name - for the admin payments table (not to be confused
+    with list_orders(), which is one member's own order history)."""
+    query = db.query(Order, User, Profile).join(User, Order.user_id == User.id).outerjoin(Profile, Profile.user_id == User.id)
+    if q:
+        like = f"%{q}%"
+        query = query.filter((User.email.ilike(like)) | (Profile.full_name.ilike(like)))
+    if plan_tier:
+        query = query.filter(Order.plan_tier == plan_tier)
+    if gateway:
+        query = query.filter(Order.gateway == gateway)
+    if date_from:
+        query = query.filter(Order.created_at >= date_from)
+    if date_to:
+        query = query.filter(Order.created_at <= date_to)
+    total = query.count()
+    rows = query.order_by(Order.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    return total, rows
 
 
 def apply_plan_expiry(user: User) -> None:

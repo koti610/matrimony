@@ -2,8 +2,11 @@ import React, { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AdminAPI } from "../api/client.js";
 import SignupsChart from "../components/SignupsChart.jsx";
+import RevenueChart from "../components/RevenueChart.jsx";
 
-const SECTIONS = ["Analytics", "Profiles", "Verifications", "Reports", "Success Stories", "Users", "Support"];
+const SECTIONS = ["Analytics", "Payments", "Profiles", "Verifications", "Reports", "Success Stories", "Users", "Support"];
+const PLAN_FILTERS = ["", "gold", "diamond", "platinum"];
+const GATEWAY_FILTERS = ["", "simulated", "razorpay"];
 
 // Profile links from admin tabs carry the current tab in the query string
 // (?from=admin&tab=Users) so ProfileDetailPage can render a "Back to Users"
@@ -48,6 +51,142 @@ function Analytics() {
         <div className="section-label">Signups - last 30 days</div>
         <SignupsChart data={data.signups_last_30_days} />
       </div>
+    </>
+  );
+}
+
+function formatINR(amount) {
+  return `₹${(amount || 0).toLocaleString("en-IN")}`;
+}
+
+function Payments() {
+  const [summary, setSummary] = useState(null);
+  const [q, setQ] = useState("");
+  const [planTier, setPlanTier] = useState("");
+  const [gateway, setGateway] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState({ total: 0, rows: [] });
+  const [loading, setLoading] = useState(true);
+  const pageSize = 20;
+
+  useEffect(() => { AdminAPI.getPaymentsSummary().then(setSummary); }, []);
+
+  function refresh() {
+    setLoading(true);
+    AdminAPI.listPayments({
+      q: q || undefined, plan_tier: planTier || undefined, gateway: gateway || undefined,
+      date_from: dateFrom || undefined, date_to: dateTo || undefined,
+      page, page_size: pageSize,
+    }).then(setData).finally(() => setLoading(false));
+  }
+  useEffect(refresh, [page]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function applyFilters(e) {
+    e.preventDefault();
+    if (page === 1) refresh(); else setPage(1);
+  }
+
+  const totalPages = Math.max(1, Math.ceil(data.total / pageSize));
+
+  return (
+    <>
+      {!summary && <div className="empty-state">Loading…</div>}
+      {summary && (
+        <>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "var(--space-5)", marginBottom: "var(--space-8)" }}>
+            <StatTile label="Today" value={formatINR(summary.total_today)} />
+            <StatTile label="This week" value={formatINR(summary.total_this_week)} />
+            <StatTile label="This month" value={formatINR(summary.total_this_month)} />
+            <StatTile label="This year" value={formatINR(summary.total_this_year)} />
+            <StatTile label="All-time" value={formatINR(summary.total_all_time)} />
+            <StatTile label="Transactions" value={summary.total_transactions} />
+          </div>
+
+          <div className="panel panel-body" style={{ marginBottom: "var(--space-8)" }}>
+            <div className="section-label">Revenue - last 30 days</div>
+            <RevenueChart data={summary.revenue_last_30_days} />
+          </div>
+
+          {Object.keys(summary.revenue_by_plan).length > 0 && (
+            <div className="panel panel-body" style={{ marginBottom: "var(--space-8)" }}>
+              <div className="section-label">Revenue by plan</div>
+              <div className="row-sm" style={{ flexWrap: "wrap" }}>
+                {Object.entries(summary.revenue_by_plan).map(([tier, v]) => (
+                  <div key={tier} className="pill pill-muted" style={{ textTransform: "capitalize" }}>
+                    {tier}: {formatINR(v.amount_inr)} ({v.count} txn{v.count === 1 ? "" : "s"})
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      <form className="row-sm" style={{ marginBottom: "var(--space-6)", flexWrap: "wrap" }} onSubmit={applyFilters}>
+        <input className="field-input" style={{ maxWidth: 240 }} placeholder="Search by email or name" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select className="field-select" style={{ maxWidth: 160 }} value={planTier} onChange={(e) => setPlanTier(e.target.value)}>
+          {PLAN_FILTERS.map((p) => <option key={p || "all"} value={p}>{p ? p[0].toUpperCase() + p.slice(1) : "All plans"}</option>)}
+        </select>
+        <select className="field-select" style={{ maxWidth: 160 }} value={gateway} onChange={(e) => setGateway(e.target.value)}>
+          {GATEWAY_FILTERS.map((g) => <option key={g || "all"} value={g}>{g ? g[0].toUpperCase() + g.slice(1) : "All gateways"}</option>)}
+        </select>
+        <input type="date" className="field-input" style={{ maxWidth: 160 }} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+        <input type="date" className="field-input" style={{ maxWidth: 160 }} value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+        <button className="btn btn-sm btn-primary" type="submit">Filter</button>
+      </form>
+
+      {loading && <div className="empty-state">Loading…</div>}
+      {!loading && data.rows.length === 0 && <div className="empty-state">No payments found.</div>}
+      {!loading && data.rows.length > 0 && (
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--text-sm)" }}>
+            <thead>
+              <tr style={{ textAlign: "left", color: "var(--ink-500)" }}>
+                <th style={{ padding: "6px 8px" }}>Date</th>
+                <th style={{ padding: "6px 8px" }}>Member</th>
+                <th style={{ padding: "6px 8px" }}>Plan</th>
+                <th style={{ padding: "6px 8px" }}>Amount</th>
+                <th style={{ padding: "6px 8px" }}>Status</th>
+                <th style={{ padding: "6px 8px" }}>Gateway</th>
+                <th style={{ padding: "6px 8px" }}>Reference</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((r) => (
+                <tr key={r.id} style={{ borderTop: "1px solid var(--border)" }}>
+                  <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{new Date(r.created_at).toLocaleString()}</td>
+                  <td style={{ padding: "6px 8px" }}>
+                    {r.profile_id ? (
+                      <Link to={profileLink(r.profile_id, "Payments")} style={{ color: "var(--maroon-900)", fontWeight: 600, textDecoration: "none" }}>
+                        {r.profile_full_name || r.user_email}
+                      </Link>
+                    ) : (
+                      r.user_email
+                    )}
+                    <div className="profile-card-meta">{r.user_email}</div>
+                  </td>
+                  <td style={{ padding: "6px 8px", textTransform: "capitalize" }}>{r.plan_tier}</td>
+                  <td style={{ padding: "6px 8px", fontWeight: 600 }}>{formatINR(r.amount_inr)}</td>
+                  <td style={{ padding: "6px 8px" }}>
+                    <span className={`pill ${r.status.includes("success") || r.status === "paid" ? "pill-success" : "pill-danger"}`}>{r.status}</span>
+                  </td>
+                  <td style={{ padding: "6px 8px", textTransform: "capitalize" }}>{r.gateway}</td>
+                  <td style={{ padding: "6px 8px", color: "var(--ink-500)" }}>{r.gateway_payment_id || r.gateway_order_id || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="row-sm" style={{ marginTop: "var(--space-5)", justifyContent: "space-between" }}>
+            <span className="field-hint">Page {page} of {totalPages} · {data.total} total payment{data.total === 1 ? "" : "s"}</span>
+            <div className="row-sm">
+              <button className="btn btn-sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
+              <button className="btn btn-sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Next</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -296,10 +435,6 @@ function SuccessStories() {
   );
 }
 
-function formatINR(amount) {
-  return `₹${(amount || 0).toLocaleString("en-IN")}`;
-}
-
 function UserPaymentHistory({ userId }) {
   const [orders, setOrders] = useState(null);
 
@@ -488,6 +623,7 @@ export default function AdminPage() {
         ))}
       </div>
       {section === "Analytics" && <Analytics />}
+      {section === "Payments" && <Payments />}
       {section === "Profiles" && <ProfileModeration />}
       {section === "Verifications" && <Verifications />}
       {section === "Reports" && <Reports />}

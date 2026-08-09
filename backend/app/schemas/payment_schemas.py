@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Dict, List, Optional
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
@@ -62,3 +62,45 @@ class VerifyPaymentOut(BaseModel):
     order: OrderOut
     plan_tier: str
     plan_expires_at: datetime
+
+
+class RevenueDayOut(BaseModel):
+    date: str
+    amount_inr: int
+
+
+class PlanRevenueOut(BaseModel):
+    count: int
+    amount_inr: int
+
+
+class PaymentSummaryOut(BaseModel):
+    total_today: int
+    total_this_week: int
+    total_this_month: int
+    total_this_year: int
+    total_all_time: int
+    total_transactions: int
+    revenue_last_30_days: List[RevenueDayOut]
+    revenue_by_plan: Dict[str, PlanRevenueOut]
+
+
+class AdminPaymentRowOut(BaseModel):
+    id: UUID
+    user_id: UUID
+    user_email: str
+    profile_id: Optional[UUID] = None
+    profile_full_name: Optional[str] = None
+    plan_tier: str
+    amount_inr: int
+    duration_days: int
+    status: str
+    gateway: str
+    gateway_order_id: Optional[str] = None
+    gateway_payment_id: Optional[str] = None
+    created_at: datetime
+
+
+class AdminPaymentsPageOut(BaseModel):
+    total: int
+    rows: List[AdminPaymentRowOut]

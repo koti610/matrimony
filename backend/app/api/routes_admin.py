@@ -14,7 +14,7 @@ from app.schemas.profile_schemas import ProfileOut, AdminModerateIn
 from app.schemas.safety_schemas import ReportOut, ReportResolveIn
 from app.schemas.analytics_schemas import AnalyticsOut
 from app.schemas.auth_schemas import UserAdminOut
-from app.schemas.payment_schemas import AdminOrderOut
+from app.schemas.payment_schemas import AdminOrderOut, AdminPaymentRowOut, AdminPaymentsPageOut, PaymentSummaryOut
 from app.services import profile_service, search_service, safety_service, analytics_service, referral_service, payment_service
 from app.services.safety_service import SafetyError
 
@@ -43,6 +43,36 @@ def _user_admin_out(user: User, db: Session) -> UserAdminOut:
 @router.get("/analytics", response_model=AnalyticsOut)
 def get_analytics(db: Session = Depends(get_db)):
     return analytics_service.get_dashboard(db)
+
+
+@router.get("/payments/summary", response_model=PaymentSummaryOut)
+def payments_summary(db: Session = Depends(get_db)):
+    return payment_service.get_payment_summary(db)
+
+
+@router.get("/payments", response_model=AdminPaymentsPageOut)
+def list_payments(
+    q: Optional[str] = Query(None, description="Search by email or profile name"),
+    plan_tier: Optional[str] = Query(None), gateway: Optional[str] = Query(None),
+    date_from: Optional[datetime] = Query(None), date_to: Optional[datetime] = Query(None),
+    page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    total, rows = payment_service.list_all_orders(
+        db, q=q, plan_tier=plan_tier, gateway=gateway, date_from=date_from, date_to=date_to,
+        page=page, page_size=page_size,
+    )
+    out_rows = [
+        AdminPaymentRowOut(
+            id=o.id, user_id=u.id, user_email=u.email,
+            profile_id=p.id if p else None, profile_full_name=p.full_name if p else None,
+            plan_tier=o.plan_tier, amount_inr=o.amount_inr, duration_days=o.duration_days,
+            status=o.status, gateway=o.gateway, gateway_order_id=o.gateway_order_id, gateway_payment_id=o.gateway_payment_id,
+            created_at=o.created_at,
+        )
+        for o, u, p in rows
+    ]
+    return AdminPaymentsPageOut(total=total, rows=out_rows)
 
 
 @router.get("/users", response_model=List[UserAdminOut])

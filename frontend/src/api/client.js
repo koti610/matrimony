@@ -143,6 +143,8 @@ export const AdminAPI = {
   listUsers: (q, page = 1, pageSize = 50) => api.get("/admin/users", { params: { q: q || undefined, page, page_size: pageSize } }).then((r) => r.data),
   suspendUser: (userId, isActive) => api.post(`/admin/users/${userId}/suspend`, null, { params: { is_active: isActive } }).then((r) => r.data),
   listUserOrders: (userId) => api.get(`/admin/users/${userId}/orders`).then((r) => r.data),
+  getPaymentsSummary: () => api.get("/admin/payments/summary").then((r) => r.data),
+  listPayments: (params) => api.get("/admin/payments", { params }).then((r) => r.data),
 };
 
 export default api;
