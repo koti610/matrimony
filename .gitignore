@@ -1,0 +1,18 @@
+.env
+.env.*
+!.env.example
+
+__pycache__/
+*.pyc
+.pytest_cache/
+
+node_modules/
+dist/
+frontend/dist/
+
+.DS_Store
+Thumbs.db
+*.log
+
+# Contains real DB dumps / uploaded documents - never commit backups
+backups/

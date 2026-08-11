@@ -1,0 +1,94 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: telugu_matrimony
+      POSTGRES_USER: matrimony_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_in_production}
+    volumes:
+      - matrimony_pg_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U matrimony_user -d telugu_matrimony"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Single-node, security disabled - fine for local/demo use behind the
+  # app's own auth layer. A real internet-facing deployment should put
+  # this on a private network and turn xpack security back on.
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - matrimony_es_data:/usr/share/elasticsearch/data
+    ports:
+      - "9201:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: telugu_matrimony
+      POSTGRES_USER: matrimony_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_in_production}
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+      SECRET_KEY: ${SECRET_KEY:-change_me_in_production_please}
+      CORS_ORIGINS: "*"
+      # Razorpay TEST mode keys - checkout stays in the simulated flow
+      # until both are set. Get free test keys at dashboard.razorpay.com
+      # under Settings > API Keys > Test Mode. Set these in a .env file
+      # at the repo root (docker-compose loads it automatically) - never
+      # commit real keys.
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      # Outbound email - EMAIL_PROVIDER=console (default) just logs codes
+      # to `docker logs`. Set EMAIL_PROVIDER=smtp plus these to actually
+      # send. Set in .env at the repo root - never commit real credentials.
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-console}
+      EMAIL_FROM: ${EMAIL_FROM:-no-reply@telugumatrimony.local}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      # Outbound SMS - SMS_PROVIDER=console (default) just logs codes to
+      # `docker logs`. Set SMS_PROVIDER=twilio plus these to actually send.
+      SMS_PROVIDER: ${SMS_PROVIDER:-console}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
+    volumes:
+      - matrimony_uploads:/data/uploads
+    ports:
+      - "8010:8000"
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  matrimony_pg_data:
+  matrimony_es_data:
+  matrimony_uploads:
